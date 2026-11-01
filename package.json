@@ -1,0 +1,69 @@
+{
+  "name": "respawn",
+  "productName": "Respawn",
+  "version": "1.0.0",
+  "description": "Voz, câmera e transmissão de tela com som para jogar com a galera",
+  "main": "main.js",
+  "author": "Fernando",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --publish never",
+    "dist:mac": "electron-builder --mac dir --universal --publish never"
+  },
+  "dependencies": {
+    "peerjs": "1.5.4"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.respawn.app",
+    "productName": "Respawn",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "native/bin",
+        "to": "native",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "Respawn-Windows-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Respawn"
+    },
+    "mac": {
+      "target": "dir",
+      "icon": "build/icon.png",
+      "category": "public.app-category.games",
+      "identity": null,
+      "minimumSystemVersion": "13.0",
+      "x64ArchFiles": "Contents/Resources/native/*",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Para você falar com a galera.",
+        "NSCameraUsageDescription": "Para mostrar sua câmera na chamada.",
+        "NSAudioCaptureUsageDescription": "Para transmitir o som da janela que você compartilha."
+      }
+    }
+  }
+}
