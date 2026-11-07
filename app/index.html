@@ -57,7 +57,12 @@
   .user-bar{height:56px;background:var(--bg0);display:flex;align-items:center;padding:0 8px;gap:8px;border-top:1px solid var(--line)}
   .user-bar .name{flex:1;min-width:0}
   .user-bar .name b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .user-bar .name span{font-size:12px;color:var(--dim)}
+  .user-bar .name span{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  *{scrollbar-width:thin;scrollbar-color:var(--bg4) transparent}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--bg4);border:2px solid transparent;background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:hover{background-color:#323a4d}
+  ::-webkit-scrollbar-track{background:transparent}
   .ub-btn{width:32px;height:32px;display:grid;place-items:center;color:var(--muted)}
   .ub-btn:hover{background:var(--bg3)}
   .ub-btn.off{color:var(--red)}
@@ -189,6 +194,61 @@
   .pnote{font-size:12px;color:var(--dim);margin-top:10px}
   .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:70;cursor:zoom-out}
   .lightbox img{max-width:92vw;max-height:92vh}
+  /* configurações */
+  .settings{max-width:900px;width:100%;height:min(680px,calc(100vh - 32px));display:flex;padding:0;text-align:left}
+  .snav{width:210px;background:var(--bg1);padding:22px 10px;display:flex;flex-direction:column;gap:2px;flex-shrink:0;border-right:1px solid var(--line)}
+  .snav .stitle{font:600 12px var(--display);color:var(--dim);text-transform:uppercase;letter-spacing:.08em;padding:0 12px 10px}
+  .snav button{text-align:left;padding:9px 12px;color:var(--muted);border-left:3px solid transparent}
+  .snav button:hover{background:var(--bg3);color:var(--text)}
+  .snav button.on{background:var(--bg3);color:var(--text);border-left-color:var(--accent)}
+  .sver{margin-top:auto;padding:0 12px;font-size:12px;color:var(--dim)}
+  .sbody{flex:1;overflow:auto;padding:26px 30px;position:relative;min-width:0}
+  .sbody h2{font:700 22px var(--display);letter-spacing:.04em;margin-bottom:18px}
+  .sbody h3{font:600 14px var(--display);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:22px 0 6px}
+  .sclose{position:absolute;right:16px;top:16px;width:34px;height:34px;border:1px solid var(--line);color:var(--muted);font-size:15px}
+  .sclose:hover{border-color:var(--accent);color:var(--text)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+  .field .val{color:var(--text);font-weight:600;margin-left:4px}
+  .sbody select{width:100%;background:var(--bg0);border:1px solid var(--line);padding:9px;color:var(--text);font:inherit;outline:0}
+  .sbody select:focus{border-color:var(--accent)}
+  .sbody input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 2px}
+  .sbody .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .sbody .chk{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px;cursor:pointer;text-transform:none;letter-spacing:0;font-family:inherit;font-weight:400;color:var(--text)}
+  .sbody .chk input{accent-color:var(--accent);width:18px;height:18px;flex-shrink:0}
+  .sbody .btn.on{background:var(--accent);color:#140904}
+  .note{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.5}
+  .note a{color:var(--accent)}
+  .note .ok{color:var(--green)}
+  .hooknote{background:var(--bg1);border-left:3px solid var(--accent);padding:10px 12px;margin:0 0 14px;color:var(--muted);font-size:13px}
+  .hooknote:empty{display:none}
+  .meter{height:16px;background:var(--bg0);position:relative;overflow:hidden;border:1px solid var(--line)}
+  .meter-fill{height:100%;width:0;background:var(--dim);transition:width .06s linear}
+  .meter-fill.hot{background:var(--green)}
+  .meter-thr{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--accent)}
+  .kb{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--bg1);margin-bottom:8px}
+  .kb > div{flex:1;min-width:0}
+  .kb b{font-weight:600}
+  .kb span{display:block;font-size:12px;color:var(--dim)}
+  .kb .kwarn{color:var(--yellow)}
+  .keybtn{min-width:150px;padding:9px 12px;background:var(--bg0);border:1px solid var(--line);font:600 14px var(--display);letter-spacing:.03em}
+  .keybtn:hover{border-color:var(--muted)}
+  .keybtn.cap{border-color:var(--accent);color:var(--accent);animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 3px var(--accent-soft)}}
+  .kclear{width:32px;height:32px;color:var(--dim)}
+  .kclear:hover{color:var(--red)}
+  .msg.mention{background:rgba(255,197,61,.07);box-shadow:inset 3px 0 var(--yellow)}
+  .msg.mention:hover{background:rgba(255,197,61,.1)}
+  .code .lv{color:var(--dim);margin-left:6px}
+  .code .lv:hover{color:var(--red)}
+  @media (max-width:760px){
+    .settings{flex-direction:column;height:calc(100vh - 32px)}
+    .snav{width:auto;flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+    .snav .stitle,.sver{display:none}
+    .snav button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}
+    .snav button.on{border-bottom-color:var(--accent)}
+    .grid2{grid-template-columns:1fr}
+    .sbody{padding:18px 16px}
+  }
   .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--bg0);border:1px solid var(--line);border-left:3px solid var(--accent);padding:10px 16px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:80;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
   .toast.show{opacity:1}
 
@@ -213,24 +273,24 @@
   <aside class="side" id="side">
     <div class="side-head">
       <div class="t">Respawn</div>
-      <div class="code"><span id="roomCode">—</span><button id="copyCode" title="Copiar para chamar a galera">Copiar</button></div>
+      <div class="code"><span id="roomCode">—</span><button id="copyCode" title="Copiar para chamar a galera">Copiar</button><button id="leaveRoom" class="lv" title="Sair desta sala">Sair</button></div>
     </div>
     <div class="channels">
       <div class="cat">Texto</div>
       <button class="ch active"><span class="ic">#</span> lobby</button>
       <div class="cat">Voz</div>
-      <button class="ch" id="voiceCh"><span class="ic">🎮</span> Squad <span class="cnt" id="voiceCnt"></span></button>
-      <div class="voice-users" id="voiceUsers"></div>
+      <div id="voiceList"></div>
     </div>
     <div class="voice-panel" id="voicePanel">
-      <div class="vp-status">● Voz conectada</div>
-      <div class="vp-sub" id="vpSub">Squad</div>
+      <div class="vp-status" id="vpTitle">● Squad</div>
+      <div class="vp-sub" id="vpSub"></div>
     </div>
     <div class="user-bar">
       <div class="av" id="meAv" style="width:32px;height:32px;font-size:13px"><span id="meAvTxt">?</span><span class="dot"></span></div>
       <div class="name"><b id="meName">—</b><span id="meStatus">Online</span></div>
       <button class="ub-btn" id="ubMic" title="Microfone">🎙️</button>
       <button class="ub-btn" id="ubDeaf" title="Ensurdecer">🎧</button>
+      <button class="ub-btn" id="ubSet" title="Configurações">⚙️</button>
     </div>
   </aside>
 
@@ -316,6 +376,89 @@
     <div class="pbtns"><button class="btn sec" id="pCancel">Cancelar</button><button class="btn cut" id="pGo">Transmitir</button></div>
   </div>
 </div>
+<div class="overlay hide" id="settings">
+  <div class="card settings cut">
+    <nav class="snav">
+      <div class="stitle">Configurações</div>
+      <button data-tab="voice">🎙️ Voz e vídeo</button>
+      <button data-tab="keys">⌨️ Atalhos</button>
+      <button data-tab="notif">🔔 Sons e avisos</button>
+      <button data-tab="app" id="tabApp">🖥️ App</button>
+      <div class="sver" id="sVer"></div>
+    </nav>
+    <div class="sbody">
+      <button class="sclose" id="sClose" title="Fechar (Esc)">✕</button>
+
+      <section data-pane="voice">
+        <h2>Voz e vídeo</h2>
+        <div class="grid2">
+          <div class="field"><label>Microfone</label><select id="sIn"></select></div>
+          <div class="field"><label>Saída de som</label><select id="sOut"></select></div>
+          <div class="field"><label>Volume do microfone <span class="val" id="sInVolV"></span></label><input type="range" id="sInVol" min="0" max="2" step="0.05"></div>
+          <div class="field"><label>Volume da galera <span class="val" id="sOutVolV"></span></label><input type="range" id="sOutVol" min="0" max="1" step="0.05"></div>
+        </div>
+
+        <div class="field">
+          <label>Modo de voz</label>
+          <div class="seg" id="sMode"><button data-v="voice">Detecção de voz</button><button data-v="ptt">Apertar para falar</button></div>
+          <div class="note" id="sModeNote"></div>
+        </div>
+
+        <div class="field">
+          <label>Seu microfone agora</label>
+          <div class="meter"><div class="meter-fill" id="sMeter"></div><div class="meter-thr" id="sThrMark"></div></div>
+          <div id="sSensBox">
+            <input type="range" id="sSens" min="-80" max="-10" step="1" aria-label="Sensibilidade">
+            <label class="chk"><input type="checkbox" id="sAuto"> Ajustar a sensibilidade automaticamente</label>
+            <div class="note">Você só é ouvido quando a barra passa da marca laranja. Arraste para a direita se a galera ouvir barulho de fundo.</div>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="btn sec" id="sTest">Testar microfone</button><span class="note" style="margin:0">Use fone de ouvido: no teste você ouve a própria voz.</span></div>
+        </div>
+
+        <div class="field">
+          <label>Processamento</label>
+          <label class="chk"><input type="checkbox" id="sNs"> Supressão de ruído (corta teclado, ventilador e barulho de fundo)</label>
+          <label class="chk"><input type="checkbox" id="sEc"> Cancelamento de eco</label>
+          <label class="chk"><input type="checkbox" id="sAgc"> Ganho automático</label>
+        </div>
+
+        <div class="field"><label>Câmera</label><select id="sCam"></select></div>
+      </section>
+
+      <section data-pane="keys" class="hidden">
+        <h2>Atalhos</h2>
+        <div class="note hooknote" id="sHookNote"></div>
+        <div class="kb"><div><b>Apertar para falar</b><span>Segure para falar. Ative o modo em Voz e vídeo.</span><span class="kwarn"></span></div><button class="keybtn" data-bind="ptt"></button><button class="kclear" data-clear="ptt" title="Remover">✕</button></div>
+        <div class="kb"><div><b>Mutar / desmutar</b><span>Liga e desliga o microfone.</span><span class="kwarn"></span></div><button class="keybtn" data-bind="mute"></button><button class="kclear" data-clear="mute" title="Remover">✕</button></div>
+        <div class="kb"><div><b>Ensurdecer</b><span>Desliga o som da galera e o seu microfone.</span><span class="kwarn"></span></div><button class="keybtn" data-bind="deafen"></button><button class="kclear" data-clear="deafen" title="Remover">✕</button></div>
+        <div class="note">Clique no botão e aperte a tecla ou um botão lateral do mouse. <b>Esc</b> cancela.<br>Dica: use teclas que você não usa no jogo, como <b>F8</b>, <b>Caps Lock</b> ou os botões laterais do mouse.</div>
+      </section>
+
+      <section data-pane="notif" class="hidden">
+        <h2>Sons e avisos</h2>
+        <label class="chk"><input type="checkbox" id="sSfx"> Tocar sons</label>
+        <div class="field" style="margin-top:8px"><label>Volume dos sons</label><input type="range" id="sSfxVol" min="0" max="1" step="0.05"></div>
+        <label class="chk"><input type="checkbox" id="sSfxVoice"> Quando alguém entra ou sai do seu canal de voz</label>
+        <label class="chk"><input type="checkbox" id="sSfxMute"> Ao mutar e ensurdecer</label>
+        <label class="chk"><input type="checkbox" id="sSfxMsg"> Mensagens novas e menções ao seu nick</label>
+        <button class="btn sec" id="sSfxTest" style="margin-top:6px">Ouvir os sons</button>
+        <h3>Notificações</h3>
+        <label class="chk"><input type="checkbox" id="sNotifMsg"> Avisar mensagens novas quando o Respawn não estiver em foco</label>
+        <label class="chk"><input type="checkbox" id="sNotifMention"> Sempre avisar quando alguém escrever o meu nick</label>
+        <div class="note">Mensagens não lidas aparecem no título da janela e piscam na barra de tarefas (no Mac, um número aparece no ícone do Dock).</div>
+      </section>
+
+      <section data-pane="app" class="hidden">
+        <h2>App</h2>
+        <label class="chk"><input type="checkbox" id="sTray"> Ao fechar a janela, continuar rodando perto do relógio</label>
+        <div class="note" style="margin:0 0 10px 28px">A voz continua ligada. Clique no ícone do Respawn perto do relógio para abrir, mutar ou fechar de vez.</div>
+        <label class="chk"><input type="checkbox" id="sLogin"> Abrir o Respawn quando o computador ligar</label>
+        <div class="note" style="margin:0 0 10px 28px">Ele abre escondido, só no ícone perto do relógio.</div>
+        <label class="chk"><input type="checkbox" id="sAutoJoin"> Entrar na última sala ao abrir</label>
+      </section>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -323,11 +466,11 @@
   const $ = id => document.getElementById(id);
   const PREFIX = 'respawn-lobby-v1-';
   const MAX = 6;
-  const PEER_OPTS = { debug: 0 };
   const store = {
     get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
     set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
   };
+  const PEER_OPTS = Object.assign({ debug: 0 }, store.get('rs-peer-opts', {}));
   const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => (b % 36).toString(36)).join('');
 
   // ---------- estado ----------
@@ -337,9 +480,27 @@
   let roster = [];                    // [{id, name}] vindo do anfitrião
   const peers = new Map();            // id -> estado de cada amigo conectado
   let inVoice = false, micOn = true, deaf = false, camOn = false, screenOn = false;
-  let micStream = null, camTrack = null, screenTrack = null, localStream = null, camSlot = null, screenSlot = null;
-  let actx = null, mixDest = null, micGain = null, micSrcNode = null, screenAudioTrack = null, screenAudioNode = null;
+  let camTrack = null, screenTrack = null, localStream = null, camSlot = null, screenSlot = null;
+  let actx = null, mixDest = null, screenAudioTrack = null, screenAudioNode = null;
   let history = [], focusKey = null, autoFocus = true;
+  let myVoice = null;                 // canal de voz em que estou
+  let unread = 0, appFocused = true;
+
+  const CHANNELS = [{ id: 'squad-1', name: 'Squad 1' }, { id: 'squad-2', name: 'Squad 2' }, { id: 'squad-3', name: 'Squad 3' }];
+  const chName = id => (CHANNELS.find(c => c.id === id) || {}).name || 'Squad';
+  const normVoice = d => (typeof d.voice === 'string' && CHANNELS.some(c => c.id === d.voice)) ? d.voice : (d.inVoice ? 'squad-1' : null);
+
+  // configurações de quem usa (ficam neste computador)
+  const DEF_CFG = {
+    inputId: '', outputId: '', camId: '', inVol: 1, outVol: 1,
+    mode: 'voice', autoSens: true, sens: -50, ns: true, ec: true, agc: true,
+    sfx: true, sfxVol: 0.6, sfxVoice: true, sfxMute: true, sfxMsg: true,
+    notifyMsg: true, notifyMention: true, autoJoin: true,
+    binds: { ptt: null, mute: null, deafen: null }
+  };
+  let cfg = Object.assign({}, DEF_CFG, store.get('rs-cfg', {}));
+  cfg.binds = Object.assign({}, DEF_CFG.binds, cfg.binds || {});
+  const saveCfg = () => store.set('rs-cfg', cfg);
 
   function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2800); }
   const initial = n => ((n || '?').trim().charAt(0) || '?').toUpperCase();
@@ -354,7 +515,7 @@
   function getPeer(id){
     let p = peers.get(id);
     if (!p) {
-      p = { id, uid: id, name: '', conn: null, call: null, inVoice: false, cam: false, screen: false, mic: true,
+      p = { id, uid: id, name: '', conn: null, call: null, inVoice: false, voice: null, cam: false, screen: false, mic: true, deaf: false,
             mids: null, camSender: null, screenSender: null, rCam: null, rScreen: null, audioEl: null,
             vol: 1, hello: false, connecting: false };
       peers.set(id, p);
@@ -362,7 +523,7 @@
     return p;
   }
   const livePeers = () => [...peers.values()].filter(p => p.conn && p.conn.open && p.hello);
-  const voicePeers = () => livePeers().filter(p => p.inVoice);
+  const voicePeers = () => myVoice ? livePeers().filter(p => p.voice === myVoice) : [];
 
   // ---------- login ----------
   $('nameIn').value = store.get('rs-name', '');
@@ -392,6 +553,8 @@
     connect();
   }
   $('copyCode').onclick = () => navigator.clipboard?.writeText(room).then(() => toast('Código copiado — manda pra galera!')).catch(()=>{});
+  // sair da sala: volta para a tela de entrada sem entrar sozinho na última sala
+  $('leaveRoom').onclick = () => { store.set('rs-skip-auto', true); location.reload(); };
 
   // ---------- conexão ----------
   // Cada pessoa tem seu próprio id. Quem chega primeiro também abre o "anfitrião"
@@ -519,6 +682,7 @@
       if (now - (p.lastSeen || now) > 12000) { const c = p.conn; peerLeft(p); try { c.close(); } catch {} continue; }
       sendTo(p, { t: 'ping' });
     }
+    if (myVoice) for (const p of livePeers()) if (p.voice === myVoice && !p.call) maybeCall(p);
     if (hub) hubTick();
     if (hubConn) {
       if (hubConn.open) { try { hubConn.send({ t: 'ping' }); } catch {} }
@@ -542,7 +706,7 @@
     p.conn = c;
     c.on('open', () => {
       p.connecting = false; p.lastSeen = Date.now();
-      sendTo(p, { t: 'hello', uid: me.uid, name: me.name, inVoice, cam: camOn, screen: screenOn, mic: micOn });
+      sendTo(p, { t: 'hello', uid: me.uid, name: me.name, inVoice, voice: myVoice, cam: camOn, screen: screenOn, mic: micOn, deaf });
       sendTo(p, { t: 'sync', ids: history.slice(-200).map(m => m.id) });
     });
     c.on('data', d => onData(p, d));
@@ -553,6 +717,7 @@
   function peerLeft(p){
     p.conn = null; p.connecting = false;
     if (p.hello) sysMsg(`<b>${esc(p.name || 'Alguém')}</b> saiu da sala.`);
+    if (myVoice && p.voice === myVoice) sfx('peerLeave');
     endPeerCall(p);
     if (p.audioEl) { p.audioEl.remove(); p.audioEl = null; }
     peers.delete(p.id);
@@ -562,7 +727,15 @@
 
   function sendTo(p, o){ if (p.conn && p.conn.open) { try { p.conn.send(o); } catch {} } }
   function broadcast(o){ for (const p of peers.values()) sendTo(p, o); }
-  function broadcastState(){ broadcast({ t: 'state', inVoice, cam: camOn, screen: screenOn, mic: micOn }); renderAll(); }
+  function broadcastState(){ broadcast({ t: 'state', inVoice, voice: myVoice, cam: camOn, screen: screenOn, mic: micOn, deaf }); renderAll(); }
+  // muda o canal de alguém e toca o som de entrada/saída quando é o meu canal
+  function setPeerVoice(p, v, quiet){
+    const was = p.voice;
+    p.voice = v; p.inVoice = !!v;
+    if (was === v) return;
+    if (!quiet && myVoice) { if (v === myVoice) sfx('peerJoin'); else if (was === myVoice) sfx('peerLeave'); }
+    if (v !== myVoice) endPeerCall(p);
+  }
 
   const typingNames = new Map();
   function onData(p, d){
@@ -574,7 +747,8 @@
         p.hello = true;
         p.uid = String(d.uid || p.id).slice(0, 40);
         p.name = String(d.name || 'Jogador').slice(0, 24);
-        Object.assign(p, { inVoice: !!d.inVoice, cam: !!d.cam, screen: !!d.screen, mic: d.mic !== false });
+        Object.assign(p, { cam: !!d.cam, screen: !!d.screen, mic: d.mic !== false, deaf: !!d.deaf });
+        setPeerVoice(p, normVoice(d), !first);
         p.vol = store.get('rs-vol-' + p.uid, 1);
         if (first) sysMsg(`<b>${esc(p.name)}</b> entrou na sala.`);
         renderAll(); maybeCall(p);
@@ -585,7 +759,7 @@
         const m = sanitizeMsg(d.m);
         addMsg(m);
         typingNames.delete(p.id); renderTyping();
-        if (document.hidden && m.uid !== me.uid) notify(m);
+        if (m.uid !== me.uid && Date.now() - m.ts < 60000) incoming(m);
         break;
       }
       case 'sync': {
@@ -600,8 +774,8 @@
         break;
       }
       case 'state': {
-        Object.assign(p, { inVoice: !!d.inVoice, cam: !!d.cam, screen: !!d.screen, mic: d.mic !== false });
-        if (!p.inVoice) endPeerCall(p);
+        Object.assign(p, { cam: !!d.cam, screen: !!d.screen, mic: d.mic !== false, deaf: !!d.deaf });
+        setPeerVoice(p, normVoice(d));
         renderAll(); maybeCall(p);
         break;
       }
@@ -637,7 +811,7 @@
     const who = mine ? me.name : (m.from || 'Jogador');
     const cont = lastRender && lastRender.uid === m.uid && m.ts - lastRender.ts < 5 * 60e3;
     const el = document.createElement('div');
-    el.className = 'msg' + (cont ? ' cont' : '');
+    el.className = 'msg' + (cont ? ' cont' : '') + (!mine && isMention(m.text) ? ' mention' : '');
     el.innerHTML = `${avatar(who, m.uid, 40)}
       <div style="min-width:0">${cont ? '' : `<div class="who" style="color:${colorFor(m.uid)}">${esc(who)}<time>${hhmm(m.ts)}</time></div>`}
       <div class="txt">${esc(m.text || '')}${m.img ? `<img src="${m.img}" alt="imagem">` : ''}</div></div>`;
@@ -676,9 +850,27 @@
       }; img.onerror = rej; img.src = URL.createObjectURL(file);
     });
   }
-  function notify(m){
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function isMention(text){
+    if (!me.name || !text) return false;
+    try { return new RegExp('(^|[^\\p{L}\\p{N}_])@?' + reEsc(me.name) + '($|[^\\p{L}\\p{N}_])', 'iu').test(text); } catch { return false; }
+  }
+  // mensagem nova de outra pessoa: som, contador de não lidas e aviso do sistema
+  function incoming(m){
+    const mention = isMention(m.text);
+    const away = window.desk ? !appFocused : !document.hasFocus();
+    if (mention) sfx('mention'); else if (away) sfx('msg');
+    if (!away) return;
+    unread++; updateUnread();
+    window.desk && window.desk.attention();
+    if (cfg.notifyMsg || (mention && cfg.notifyMention)) notify(m, mention);
+  }
+  function notify(m, mention){
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    try { new Notification(m.from || 'Respawn', { body: m.img ? '📷 Imagem' : m.text }); } catch {}
+    try {
+      const n = new Notification((mention ? '@ ' : '') + (m.from || 'Respawn'), { body: m.img ? '📷 Imagem' : m.text, silent: true });
+      n.onclick = () => { window.desk ? window.desk.showWindow() : window.focus(); };
+    } catch {}
   }
 
   // ---------- áudio base ----------
@@ -686,6 +878,7 @@
     if (!actx) {
       try { actx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' }); }
       catch { actx = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (cfg.outputId && actx.setSinkId) actx.setSinkId(cfg.outputId).catch(()=>{});
     }
     if (actx.state === 'suspended') actx.resume().catch(()=>{});
     return actx;
@@ -712,33 +905,146 @@
     return t;
   }
 
-  // ---------- voz ----------
-  // Cada pessoa envia 3 faixas para cada amigo: áudio (mic + som da tela), câmera e tela.
-  // Desligadas, câmera e tela mandam um quadro preto; assim liga/desliga sem refazer a chamada.
-  async function joinVoice(){
-    if (inVoice) return;
-    if (!navigator.mediaDevices?.getUserMedia) return toast('Microfone indisponível neste navegador.');
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    } catch { return toast('Não consegui acessar o microfone — verifique a permissão'); }
-    micStream.getAudioTracks().forEach(t => t.enabled = micOn);
+  // ---------- microfone ----------
+  // microfone -> volume -> "portão" (só abre quando você fala ou segura a tecla) -> chamada
+  //                     \-> medidor
+  let mic = null;                  // { stream, src, inGain, an, buf }
+  const micUsers = new Set();      // quem precisa do microfone aberto: 'voice', 'settings', 'test'
+  let gate = null, gateOn = false, monitorGain = null, gateTimer = null;
+  let micLevel = -100, noiseFloor = -70, holdUntil = 0, pttDown = false, pttRelease = 0, testing = false;
+
+  function audioConstraints(){
+    const a = { echoCancellation: cfg.ec, noiseSuppression: cfg.ns, autoGainControl: cfg.agc, channelCount: 1 };
+    if (cfg.inputId) a.deviceId = { exact: cfg.inputId };
+    return a;
+  }
+  async function openMicStream(){
+    try { return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints() }); }
+    catch (e) {
+      if (!cfg.inputId) throw e;
+      cfg.inputId = ''; saveCfg();
+      toast('O microfone escolhido não foi encontrado — usando o padrão');
+      return navigator.mediaDevices.getUserMedia({ audio: audioConstraints() });
+    }
+  }
+  function ensureGraph(){
     getActx();
-    mixDest = actx.createMediaStreamDestination();
-    micGain = actx.createGain(); micGain.gain.value = micOn ? 1 : 0;
-    micSrcNode = actx.createMediaStreamSource(micStream);
-    micSrcNode.connect(micGain).connect(mixDest);
+    if (!mixDest) mixDest = actx.createMediaStreamDestination();
+    if (!gate) { gate = actx.createGain(); gate.gain.value = 0; gate.connect(mixDest); }
+    if (!monitorGain) { monitorGain = actx.createGain(); monitorGain.gain.value = 0; gate.connect(monitorGain); monitorGain.connect(actx.destination); }
+  }
+  function attachMic(stream){
+    detachMic();
+    const src = actx.createMediaStreamSource(stream);
+    const inGain = actx.createGain(); inGain.gain.value = cfg.inVol;
+    const an = actx.createAnalyser(); an.fftSize = 1024;
+    src.connect(inGain); inGain.connect(an); inGain.connect(gate);
+    mic = { stream, src, inGain, an, buf: new Float32Array(an.fftSize) };
+    const track = stream.getAudioTracks()[0];
+    // microfone desconectado: volta para o padrão do sistema
+    if (track) track.onended = () => { if (mic && mic.stream === stream && micUsers.size) { cfg.inputId = ''; saveCfg(); reloadMic(); } };
+  }
+  function detachMic(){
+    if (!mic) return;
+    try { mic.src.disconnect(); mic.inGain.disconnect(); } catch {}
+    mic.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+    mic = null;
+  }
+  async function acquireMic(user){
+    ensureGraph();
+    if (!mic) attachMic(await openMicStream());
+    micUsers.add(user);
+    if (!gateTimer) gateTimer = setInterval(gateTick, 20);
+  }
+  function releaseMic(user){
+    micUsers.delete(user);
+    if (!micUsers.size) { detachMic(); clearInterval(gateTimer); gateTimer = null; micLevel = -100; setGate(false); setSpeaking('me', false); meterPaint(); }
+  }
+  async function reloadMic(){
+    if (!mic && !micUsers.size) return;
+    try { attachMic(await openMicStream()); }
+    catch { toast('Não consegui abrir esse microfone'); }
+  }
+
+  function threshold(){ return cfg.autoSens ? Math.max(-62, Math.min(-28, noiseFloor + 14)) : cfg.sens; }
+  function setGate(on){
+    if (!gate || on === gateOn) return;
+    gateOn = on;
+    gate.gain.setTargetAtTime(on ? 1 : 0, actx.currentTime, on ? 0.004 : 0.03);
+  }
+  function gateTick(){
+    if (!mic) return;
+    mic.an.getFloatTimeDomainData(mic.buf);
+    let s = 0; for (let i = 0; i < mic.buf.length; i++) s += mic.buf[i] * mic.buf[i];
+    const rms = Math.sqrt(s / mic.buf.length);
+    micLevel = rms > 0 ? Math.max(-100, 20 * Math.log10(rms)) : -100;
+    // nível do ruído de fundo: desce na hora, sobe bem devagar
+    noiseFloor = micLevel < noiseFloor ? micLevel : Math.min(micLevel, noiseFloor + 0.01);
+    const now = performance.now(), thr = threshold();
+    if (micLevel > thr) holdUntil = now + 350;
+    const voiceOpen = now < holdUntil;
+    let open;
+    if (cfg.mode === 'ptt') open = (myVoice || !testing) ? (pttDown || now < pttRelease) : voiceOpen;
+    else open = voiceOpen;
+    open = open && micOn && !deaf;
+    setGate(open);
+    setSpeaking('me', !!myVoice && open && micLevel > thr - 8);
+    meterPaint();
+  }
+
+  async function toggleMicTest(){
+    if (testing) {
+      testing = false; if (monitorGain) monitorGain.gain.value = 0;
+      releaseMic('test');
+    } else {
+      try { await acquireMic('test'); } catch { return toast('Não consegui acessar o microfone'); }
+      testing = true; monitorGain.gain.value = 1;
+    }
+    renderSettings();
+  }
+
+  // ---------- apertar para falar e atalhos ----------
+  let hookOn = false;
+  function onHotkey(action, down){
+    if (action === 'ptt') {
+      if (cfg.mode !== 'ptt') return;
+      if (down) pttDown = true; else { if (pttDown) pttRelease = performance.now() + 200; pttDown = false; }
+      return;
+    }
+    if (!down) return;
+    if (action === 'mute') toggleMic();
+    else if (action === 'deafen') setDeaf(!deaf);
+  }
+
+  // ---------- voz e canais ----------
+  // Cada pessoa envia 3 faixas para cada amigo do mesmo canal: áudio (mic + som da tela), câmera e tela.
+  // Desligadas, câmera e tela mandam um quadro preto; assim liga/desliga sem refazer a chamada.
+  async function joinVoice(ch){
+    ch = CHANNELS.some(c => c.id === ch) ? ch : (myVoice || store.get('rs-lastvoice', 'squad-1'));
+    if (myVoice === ch) return;
+    if (myVoice) return switchVoice(ch);
+    if (!navigator.mediaDevices?.getUserMedia) return toast('Microfone indisponível neste navegador.');
+    try { await acquireMic('voice'); } catch { return toast('Não consegui acessar o microfone — verifique a permissão'); }
     camSlot = makeBlank(); screenSlot = makeBlank();
     localStream = new MediaStream([mixDest.stream.getAudioTracks()[0], camSlot, screenSlot]);
-    inVoice = true;
+    myVoice = ch; inVoice = true; store.set('rs-lastvoice', ch);
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(()=>{});
     $('stage').classList.add('on'); $('voicePanel').classList.add('on');
-    watchSpeaking('me', micStream);
+    sfx('join');
+    broadcastState();
+    for (const p of peers.values()) maybeCall(p);
+  }
+  function switchVoice(ch){
+    myVoice = ch; store.set('rs-lastvoice', ch);
+    for (const p of peers.values()) if (p.voice !== ch) endPeerCall(p);
+    focusKey = null; autoFocus = true;
+    sfx('join');
     broadcastState();
     for (const p of peers.values()) maybeCall(p);
   }
 
   function maybeCall(p){
-    if (!inVoice || !p.inVoice || p.call || !peer || !p.conn || !p.conn.open) return;
+    if (!myVoice || p.voice !== myVoice || p.call || !peer || !p.conn || !p.conn.open) return;
     if (me.id < p.id) {
       const c = peer.call(p.id, localStream, { sdpTransform: stereoSdp });
       if (c) setupCall(p, c);
@@ -746,7 +1052,8 @@
   }
   function onIncomingCall(c){
     const p = peers.get(c.peer);
-    if (!inVoice || !p) { c.close(); return; }
+    // recusa só se a pessoa com certeza está em outro canal (o aviso dela pode chegar depois da ligação)
+    if (!myVoice || !p || (p.hello && p.voice && p.voice !== myVoice)) { c.close(); return; }
     if (p.call) { try { p.call.close(); } catch {} }
     c.answer(localStream, { sdpTransform: stereoSdp });
     setupCall(p, c);
@@ -794,7 +1101,10 @@
     const pc = p.call && p.call.peerConnection; if (!pc) return;
     const tr = pc.getTransceivers();
     const audio = tr.find(t => t.receiver.track && t.receiver.track.kind === 'audio');
-    if (!p.audioEl) { p.audioEl = document.createElement('audio'); p.audioEl.autoplay = true; $('audioBox').appendChild(p.audioEl); }
+    if (!p.audioEl) {
+      p.audioEl = document.createElement('audio'); p.audioEl.autoplay = true; $('audioBox').appendChild(p.audioEl);
+      if (cfg.outputId && p.audioEl.setSinkId) p.audioEl.setSinkId(cfg.outputId).catch(()=>{});
+    }
     const at = audio ? audio.receiver.track : null;
     if (!p.audioEl.srcObject || p.audioEl.srcObject.getTracks()[0] !== at) p.audioEl.srcObject = at ? new MediaStream([at]) : null;
     applyVolume(p);
@@ -808,25 +1118,31 @@
   function applyVolume(p){
     if (!p.audioEl) return;
     p.audioEl.muted = deaf;
-    p.audioEl.volume = deaf ? 0 : Math.max(0, Math.min(1, p.vol));
+    p.audioEl.volume = deaf ? 0 : Math.max(0, Math.min(1, p.vol * cfg.outVol));
+  }
+  function applyOutput(){
+    const id = cfg.outputId || '';
+    for (const p of peers.values()) if (p.audioEl && p.audioEl.setSinkId) p.audioEl.setSinkId(id).catch(()=>{});
+    if (actx && actx.setSinkId) actx.setSinkId(id).catch(()=>{});
   }
   document.addEventListener('click', () => {
     document.querySelectorAll('audio, video').forEach(v => { if (v.srcObject && v.paused) v.play().catch(()=>{}); });
   });
 
   function leaveVoice(){
+    if (!myVoice) return;
     for (const p of peers.values()) endPeerCall(p);
     stopScreen(true);
     [camTrack, camSlot, screenSlot].forEach(t => t && t.stop());
     camTrack = camSlot = screenSlot = null; camOn = false;
     stopScreenAudio();
-    try { micSrcNode && micSrcNode.disconnect(); } catch {}
-    micSrcNode = micGain = mixDest = null;
-    micStream && micStream.getTracks().forEach(t => t.stop()); micStream = null;
-    inVoice = false; localStream = null; unwatch('me');
+    myVoice = null; inVoice = false; localStream = null; pttDown = false;
+    releaseMic('voice');
+    setSpeaking('me', false);
     focusKey = null; autoFocus = true;
     $('stage').classList.remove('on', 'big'); $('cExpand').classList.remove('on'); $('voicePanel').classList.remove('on');
     if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    sfx('leave');
     broadcastState();
   }
 
@@ -864,32 +1180,58 @@
     }
   }
 
+  async function openCamera(){
+    if (window.desk) await window.desk.askCamera();
+    const v = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    if (cfg.camId) v.deviceId = { exact: cfg.camId };
+    try { return await navigator.mediaDevices.getUserMedia({ video: v }); }
+    catch (e) {
+      if (!cfg.camId) throw e;
+      cfg.camId = ''; saveCfg(); delete v.deviceId;
+      return navigator.mediaDevices.getUserMedia({ video: v });
+    }
+  }
   async function toggleCam(){
     if (!inVoice) await joinVoice();
     if (!inVoice) return;
     if (camOn) { camTrack && camTrack.stop(); camTrack = null; camOn = false; }
     else {
       try {
-        if (window.desk) await window.desk.askCamera();
-        const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
+        const s = await openCamera();
         camTrack = s.getVideoTracks()[0]; camOn = true;
         camTrack.onended = () => { camOn = false; camTrack = null; applyTracks(); broadcastState(); };
       } catch { return toast('Não consegui acessar a câmera'); }
     }
     applyTracks(); broadcastState();
   }
+  async function restartCam(){
+    if (!camOn) return;
+    try {
+      const s = await openCamera();
+      const old = camTrack; camTrack = s.getVideoTracks()[0];
+      camTrack.onended = () => { camOn = false; camTrack = null; applyTracks(); broadcastState(); };
+      old && (old.onended = null, old.stop());
+      applyTracks();
+    } catch { toast('Não consegui abrir essa câmera'); }
+  }
 
+  let micBeforeDeaf = true;
   function toggleMic(){
+    if (deaf) {           // desmutar quando está ensurdecido volta o som e o microfone
+      deaf = false; micOn = true;
+      for (const p of peers.values()) applyVolume(p);
+      sfx('undeafen'); broadcastState(); return;
+    }
     micOn = !micOn;
-    if (micOn && deaf) setDeaf(false);
-    micStream && micStream.getAudioTracks().forEach(t => t.enabled = micOn);
-    if (micGain) micGain.gain.value = micOn ? 1 : 0;
+    sfx(micOn ? 'unmute' : 'mute');
     broadcastState();
   }
   function setDeaf(v){
+    if (v === deaf) return;
+    if (v) { micBeforeDeaf = micOn; micOn = false; } else micOn = micBeforeDeaf;
     deaf = v;
     for (const p of peers.values()) applyVolume(p);
-    if (deaf && micOn) { micOn = false; micStream && micStream.getAudioTracks().forEach(t => t.enabled = false); if (micGain) micGain.gain.value = 0; }
+    sfx(v ? 'deafen' : 'undeafen');
     broadcastState();
   }
 
@@ -1146,9 +1488,10 @@ registerProcessor('feeder', Feeder);`;
   }
 
   // ---------- quem está falando ----------
+  // (usa um relógio comum em vez de animação de tela, para continuar funcionando com a janela escondida)
   const watchers = new Map();   // chave -> {an, buf, src}
   const speaking = new Set();
-  let speakLoop = false;
+  let speakTimer = null;
   function watchSpeaking(key, stream){
     try {
       unwatch(key);
@@ -1157,29 +1500,66 @@ registerProcessor('feeder', Feeder);`;
       const src = actx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
       const an = actx.createAnalyser(); an.fftSize = 512; src.connect(an);
       watchers.set(key, { an, src, buf: new Uint8Array(an.fftSize) });
-      if (!speakLoop) { speakLoop = true; requestAnimationFrame(speakTick); }
+      if (!speakTimer) speakTimer = setInterval(speakTick, 60);
     } catch {}
   }
   function unwatch(key){
     const w = watchers.get(key);
     if (w) { try { w.src.disconnect(); } catch {} watchers.delete(key); }
-    if (speaking.delete(key)) paintSpeaking();
+    setSpeaking(key, false);
   }
   function speakTick(){
-    if (!watchers.size) { speakLoop = false; return; }
-    let changed = false;
+    if (!watchers.size) { clearInterval(speakTimer); speakTimer = null; return; }
     for (const [key, w] of watchers) {
       w.an.getByteTimeDomainData(w.buf);
       let sum = 0; for (const v of w.buf) { const x = (v - 128) / 128; sum += x * x; }
-      const muted = key === 'me' ? !micOn : !(peers.get(key)?.mic);
-      const on = !muted && Math.sqrt(sum / w.buf.length) > 0.035;
-      if (on !== speaking.has(key)) { on ? speaking.add(key) : speaking.delete(key); changed = true; }
+      setSpeaking(key, !!peers.get(key)?.mic && Math.sqrt(sum / w.buf.length) > 0.03);
     }
-    if (changed) paintSpeaking();
-    requestAnimationFrame(speakTick);
+  }
+  function setSpeaking(key, on){
+    if (on === speaking.has(key)) return;
+    on ? speaking.add(key) : speaking.delete(key);
+    paintSpeaking();
   }
   function paintSpeaking(){
-    document.querySelectorAll('[data-speak]').forEach(el => el.classList.toggle(el.classList.contains('tile') ? 'speak' : 'speak', speaking.has(el.dataset.speak)));
+    document.querySelectorAll('[data-speak]').forEach(el => el.classList.toggle('speak', speaking.has(el.dataset.speak)));
+  }
+
+  // ---------- sons do app ----------
+  let sfxGain = null, lastMsgSound = 0;
+  const SFX_CAT = { join: 'voice', leave: 'voice', peerJoin: 'voice', peerLeave: 'voice',
+                    mute: 'mute', unmute: 'mute', deafen: 'mute', undeafen: 'mute', msg: 'msg', mention: 'msg' };
+  function sfx(kind){
+    if (!cfg.sfx) return;
+    const cat = SFX_CAT[kind];
+    if ((cat === 'voice' && !cfg.sfxVoice) || (cat === 'mute' && !cfg.sfxMute) || (cat === 'msg' && !cfg.sfxMsg)) return;
+    if (cat === 'msg') { if (Date.now() - lastMsgSound < 900) return; lastMsgSound = Date.now(); }
+    let ctx;
+    try { ctx = getActx(); } catch { return; }
+    if (!sfxGain) { sfxGain = ctx.createGain(); sfxGain.connect(ctx.destination); }
+    sfxGain.gain.value = cfg.sfxVol * 0.5;
+    const T = ctx.currentTime + 0.01;
+    const tone = (f, t0, dur, type, vol) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, T + t0);
+      g.gain.setValueAtTime(0.0001, T + t0);
+      g.gain.exponentialRampToValueAtTime(vol, T + t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, T + t0 + dur);
+      o.connect(g); g.connect(sfxGain);
+      o.start(T + t0); o.stop(T + t0 + dur + 0.03);
+    };
+    switch (kind) {
+      case 'join':      tone(523, 0, .12, 'triangle', .7); tone(784, .09, .2, 'triangle', .7); break;
+      case 'leave':     tone(784, 0, .12, 'triangle', .7); tone(440, .09, .22, 'triangle', .7); break;
+      case 'peerJoin':  tone(660, 0, .09, 'sine', .6); tone(990, .07, .14, 'sine', .6); break;
+      case 'peerLeave': tone(880, 0, .09, 'sine', .6); tone(587, .07, .16, 'sine', .6); break;
+      case 'mute':      tone(440, 0, .07, 'square', .18); tone(330, .06, .08, 'square', .18); break;
+      case 'unmute':    tone(330, 0, .07, 'square', .18); tone(440, .06, .08, 'square', .18); break;
+      case 'deafen':    tone(330, 0, .09, 'square', .18); tone(220, .08, .12, 'square', .18); break;
+      case 'undeafen':  tone(220, 0, .09, 'square', .18); tone(330, .08, .12, 'square', .18); break;
+      case 'msg':       tone(1046, 0, .14, 'sine', .45); break;
+      case 'mention':   tone(988, 0, .1, 'sine', .6); tone(1318, .1, .2, 'sine', .6); break;
+    }
   }
 
   // ---------- palco (vídeos) ----------
@@ -1270,6 +1650,7 @@ registerProcessor('feeder', Feeder);`;
   }
 
   // ---------- painéis ----------
+  function bindLabel(b){ return b ? (b.label || b.code || 'Mouse ' + b.mouse) : ''; }
   function renderControls(){
     $('cMic').classList.toggle('off', !micOn); $('cMic').textContent = micOn ? '🎙️' : '🔇';
     $('ubMic').classList.toggle('off', !micOn); $('ubMic').textContent = micOn ? '🎙️' : '🔇';
@@ -1282,33 +1663,54 @@ registerProcessor('feeder', Feeder);`;
     $('cSysAudio').classList.toggle('on', sound);
     $('cSysAudio').dataset.tip = window.desk ? (sound ? 'Parar de enviar o som' : 'Enviar o som da janela')
                                             : (sound ? 'Parar de enviar o som do computador' : 'Enviar som do computador');
-    const st = [screenOn && 'Transmitindo', camOn && 'Câmera ligada'].filter(Boolean).join(' · ');
-    $('meStatus').textContent = inVoice ? (st || 'Na voz') : 'Online';
+    let st = [screenOn && 'Transmitindo', camOn && 'Câmera ligada'].filter(Boolean).join(' · ');
+    if (inVoice && !st && cfg.mode === 'ptt') st = cfg.binds.ptt ? `Segure ${bindLabel(cfg.binds.ptt)} para falar` : 'Apertar para falar: escolha a tecla';
+    $('meStatus').textContent = deaf ? 'Som desligado' : inVoice ? (st || 'Na voz · ' + chName(myVoice)) : 'Online';
     const vp = voicePeers().length;
-    $('vpSub').textContent = vp ? `Squad · com ${vp} ${vp === 1 ? 'pessoa' : 'pessoas'}` : 'Squad · esperando a galera…';
+    $('vpTitle').textContent = '● ' + chName(myVoice);
+    $('vpSub').textContent = vp ? `com ${vp} ${vp === 1 ? 'pessoa' : 'pessoas'}` : 'esperando a galera…';
+    pushTray();
   }
-  function renderVoiceUsers(){
-    const list = [];
-    if (inVoice) list.push({ key: 'me', name: me.name, uid: me.uid, mic: micOn, cam: camOn, screen: screenOn });
-    for (const p of voicePeers()) list.push({ key: p.id, name: p.name, uid: p.uid, mic: p.mic, cam: p.cam, screen: p.screen });
-    $('voiceUsers').innerHTML = list.map(u => `<div class="vu"><span data-speak="${esc(u.key)}" class="av" style="width:22px;height:22px;font-size:11px;background:${colorFor(u.uid)}">${esc(initial(u.name))}</span>${esc(u.name)}
-      <span class="flags">${u.screen ? '🖥️' : ''}${u.cam ? '📷' : ''}${u.mic ? '' : '🔇'}</span></div>`).join('');
-    $('voiceCnt').textContent = list.length ? list.length + '' : '';
+  function renderChannels(){
+    const box = $('voiceList');
+    box.innerHTML = CHANNELS.map(c => {
+      const users = [];
+      if (myVoice === c.id) users.push({ key: 'me', name: me.name, uid: me.uid, mic: micOn, deaf, cam: camOn, screen: screenOn });
+      for (const p of livePeers()) if (p.voice === c.id) users.push({ key: p.id, name: p.name, uid: p.uid, mic: p.mic, deaf: p.deaf, cam: p.cam, screen: p.screen });
+      return `<button class="ch${myVoice === c.id ? ' active' : ''}" data-ch="${c.id}" title="${myVoice === c.id ? 'Você está aqui' : 'Entrar em ' + esc(c.name)}"><span class="ic">🎮</span> ${esc(c.name)} <span class="cnt">${users.length || ''}</span></button>
+        <div class="voice-users">${users.map(u => `<div class="vu"><span data-speak="${esc(u.key)}" class="av" style="width:22px;height:22px;font-size:11px;background:${colorFor(u.uid)}">${esc(initial(u.name))}</span>${esc(u.name)}
+          <span class="flags">${u.screen ? '🖥️' : ''}${u.cam ? '📷' : ''}${u.deaf ? '🎧' : u.mic ? '' : '🔇'}</span></div>`).join('')}</div>`;
+    }).join('');
+    box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { joinVoice(b.dataset.ch); closeSide(); });
   }
   function renderMembers(){
-    const all = [{ key: 'me', name: me.name + ' (você)', uid: me.uid, inVoice, mic: micOn, cam: camOn, screen: screenOn }]
-      .concat(livePeers().map(p => ({ key: p.id, name: p.name, uid: p.uid, inVoice: p.inVoice, mic: p.mic, cam: p.cam, screen: p.screen })));
+    const all = [{ key: 'me', name: me.name + ' (você)', uid: me.uid, voice: myVoice, mic: micOn, deaf, cam: camOn, screen: screenOn }]
+      .concat(livePeers().map(p => ({ key: p.id, name: p.name, uid: p.uid, voice: p.voice, mic: p.mic, deaf: p.deaf, cam: p.cam, screen: p.screen })));
     $('memHead').textContent = `Na sala — ${all.length}/${MAX}`;
     $('memList').innerHTML = all.map(u => {
-      const st = u.inVoice ? `<span class="live">${u.screen ? 'Transmitindo' : 'Na voz'}${u.cam ? ' · 📷' : ''}${u.mic ? '' : ' · 🔇'}</span>` : '<span>Online</span>';
+      const st = u.voice ? `<span class="live">${u.screen ? 'Transmitindo' : esc(chName(u.voice))}${u.cam ? ' · 📷' : ''}${u.deaf ? ' · 🎧' : u.mic ? '' : ' · 🔇'}</span>` : '<span>Online</span>';
       return `<div class="mem"><span data-speak="${esc(u.key)}" class="av" style="width:34px;height:34px;font-size:14px;background:${colorFor(u.uid)}">${esc(initial(u.name))}</span>
         <div class="info"><b>${esc(u.name)}</b>${st}</div></div>`;
     }).join('');
   }
-  function renderAll(){ renderControls(); renderVoiceUsers(); renderMembers(); renderStage(); updateStatus(); }
+  function renderAll(){ renderControls(); renderChannels(); renderMembers(); renderStage(); updateStatus(); paintSpeaking(); }
+
+  // estado mostrado na bandeja (perto do relógio)
+  let lastTray = '';
+  function pushTray(){
+    if (!window.desk) return;
+    const s = { muted: !micOn, deaf, voice: myVoice ? chName(myVoice) : '', unread };
+    const j = JSON.stringify(s);
+    if (j !== lastTray) { lastTray = j; window.desk.setTrayState(s); }
+  }
+  function updateUnread(){
+    document.title = unread ? `(${unread}) Respawn` : 'Respawn';
+    pushTray();
+  }
+  window.addEventListener('focus', () => { appFocused = true; if (unread) { unread = 0; updateUnread(); } });
+  window.addEventListener('blur', () => { appFocused = false; });
 
   // ---------- botões ----------
-  $('voiceCh').onclick = () => { if (!inVoice) joinVoice(); closeSide(); };
   $('cMic').onclick = $('ubMic').onclick = toggleMic;
   $('ubDeaf').onclick = () => setDeaf(!deaf);
   $('cCam').onclick = toggleCam;
@@ -1325,8 +1727,224 @@ registerProcessor('feeder', Feeder);`;
   $('menuBtn').onclick = e => { e.stopPropagation(); $('side').classList.toggle('open'); };
   $('msgs').addEventListener('click', closeSide);
 
+  // ---------- configurações ----------
+  let sTab = 'voice', capturing = null, appSettings = null;
+  const isMacUI = window.desk ? window.desk.platform === 'darwin' : /Mac/i.test(navigator.platform);
+
+  function openSettings(tab){
+    sTab = tab || sTab;
+    $('settings').classList.remove('hide');
+    $('tabApp').classList.toggle('hidden', !window.desk);
+    renderSettings();
+    if (sTab === 'voice') { acquireMic('settings').then(refreshDevices).catch(() => refreshDevices()); }
+    if (window.desk) window.desk.getAppSettings().then(s => { appSettings = s; renderSettings(); }).catch(()=>{});
+  }
+  function closeSettings(){
+    $('settings').classList.add('hide');
+    capturing = null;
+    if (testing) toggleMicTest();
+    if (micUsers.has('settings')) releaseMic('settings');
+  }
+  $('ubSet').onclick = () => openSettings();
+  $('sClose').onclick = closeSettings;
+  $('settings').addEventListener('mousedown', e => { if (e.target === $('settings')) closeSettings(); });
+  document.querySelectorAll('.snav [data-tab]').forEach(b => b.onclick = () => {
+    sTab = b.dataset.tab; capturing = null;
+    if (sTab === 'voice' && !micUsers.has('settings')) acquireMic('settings').then(refreshDevices).catch(() => refreshDevices());
+    renderSettings();
+  });
+
+  async function refreshDevices(){
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    let list = [];
+    try { list = await navigator.mediaDevices.enumerateDevices(); } catch {}
+    const fill = (id, kind, cur, none) => {
+      const sel = $(id);
+      const devs = list.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      sel.innerHTML = `<option value="">${none}</option>` + devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || `Dispositivo ${i + 1}`)}</option>`).join('');
+      sel.value = devs.some(d => d.deviceId === cur) ? cur : '';
+    };
+    fill('sIn', 'audioinput', cfg.inputId, 'Padrão do sistema');
+    fill('sOut', 'audiooutput', cfg.outputId, 'Padrão do sistema');
+    fill('sCam', 'videoinput', cfg.camId, 'Padrão do sistema');
+    $('sOut').disabled = !('setSinkId' in HTMLMediaElement.prototype);
+  }
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (!$('settings').classList.contains('hide')) refreshDevices(); });
+
+  const pct = db => Math.max(0, Math.min(100, (db + 80) / 70 * 100));   // -80 dB .. -10 dB
+  function meterPaint(){
+    if ($('settings').classList.contains('hide') || sTab !== 'voice') return;
+    const thr = threshold();
+    const fill = $('sMeter');
+    fill.style.width = pct(micLevel) + '%';
+    fill.classList.toggle('hot', micLevel > thr && cfg.mode === 'voice');
+    $('sThrMark').style.left = pct(thr) + '%';
+    $('sThrMark').classList.toggle('hidden', cfg.mode === 'ptt');
+    if (cfg.autoSens) $('sSens').value = Math.round(thr);
+  }
+
+  function renderSettings(){
+    document.querySelectorAll('.snav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === sTab));
+    document.querySelectorAll('.sbody [data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== sTab));
+    $('sVer').textContent = appSettings ? 'Respawn ' + appSettings.version : '';
+    // voz e vídeo
+    $('sInVol').value = cfg.inVol; $('sInVolV').textContent = Math.round(cfg.inVol * 100) + '%';
+    $('sOutVol').value = cfg.outVol; $('sOutVolV').textContent = Math.round(cfg.outVol * 100) + '%';
+    $('sMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.mode));
+    $('sSensBox').classList.toggle('hidden', cfg.mode !== 'voice');
+    $('sModeNote').innerHTML = cfg.mode === 'ptt'
+      ? (cfg.binds.ptt ? `Segure <b>${esc(bindLabel(cfg.binds.ptt))}</b> para falar.` : 'Escolha a tecla em <a href="#" id="goKeys">Atalhos</a>.')
+      : 'O microfone abre sozinho quando você fala.';
+    const gk = $('goKeys'); if (gk) gk.onclick = e => { e.preventDefault(); sTab = 'keys'; renderSettings(); };
+    $('sAuto').checked = cfg.autoSens; $('sSens').disabled = cfg.autoSens; if (!cfg.autoSens) $('sSens').value = cfg.sens;
+    $('sNs').checked = cfg.ns; $('sEc').checked = cfg.ec; $('sAgc').checked = cfg.agc;
+    $('sTest').textContent = testing ? 'Parar teste' : 'Testar microfone';
+    $('sTest').classList.toggle('on', testing);
+    // atalhos
+    document.querySelectorAll('[data-bind]').forEach(b => {
+      const a = b.dataset.bind, bd = cfg.binds[a];
+      b.classList.toggle('cap', capturing === a);
+      b.textContent = capturing === a ? 'Aperte uma tecla…' : bd ? bindLabel(bd) : 'Definir';
+      const warn = b.parentNode.querySelector('.kwarn');
+      const onlyHere = bd && appSettings && appSettings.hookState === 'on' && appSettings.globalOk && !appSettings.globalOk[a];
+      warn.textContent = onlyHere ? 'Essa tecla só funciona com o Respawn em foco — escolha outra para usar no jogo.' : '';
+    });
+    document.querySelectorAll('[data-clear]').forEach(b => b.classList.toggle('hidden', !cfg.binds[b.dataset.clear]));
+    renderHookNote();
+    // sons e avisos
+    $('sSfx').checked = cfg.sfx; $('sSfxVol').value = cfg.sfxVol;
+    $('sSfxVoice').checked = cfg.sfxVoice; $('sSfxMute').checked = cfg.sfxMute; $('sSfxMsg').checked = cfg.sfxMsg;
+    ['sSfxVol', 'sSfxVoice', 'sSfxMute', 'sSfxMsg'].forEach(id => $(id).disabled = !cfg.sfx);
+    $('sNotifMsg').checked = cfg.notifyMsg; $('sNotifMention').checked = cfg.notifyMention;
+    // app
+    $('sAutoJoin').checked = cfg.autoJoin;
+    if (appSettings) {
+      $('sTray').checked = appSettings.closeToTray; $('sTray').disabled = !appSettings.trayAvailable;
+      $('sLogin').checked = appSettings.openAtLogin;
+    }
+    meterPaint();
+  }
+
+  function renderHookNote(){
+    const n = $('sHookNote');
+    n.innerHTML = '';
+    if (!window.desk) { n.textContent = 'No navegador, os atalhos só funcionam com esta aba em foco. No app do Respawn eles funcionam até com o jogo aberto.'; return; }
+    const s = appSettings;
+    if (!s) return;
+    if (s.hookState === 'on') { n.innerHTML = '<span class="ok">✔ Os atalhos funcionam mesmo com o jogo em foco.</span>'; return; }
+    if (s.hookState === 'off') { n.textContent = 'Defina uma tecla abaixo para ativar os atalhos.'; return; }
+    if (s.hookState === 'needs-permission') {
+      n.innerHTML = 'Para os atalhos funcionarem com o jogo em foco, o Mac precisa liberar o Respawn em <b>Acessibilidade</b>. Depois de liberar, clique em “Tentar de novo”.<div class="row" style="margin-top:8px"></div>';
+      const row = n.querySelector('.row');
+      const b1 = document.createElement('button'); b1.className = 'btn sec'; b1.textContent = 'Liberar';
+      b1.onclick = async () => { appSettings = await window.desk.retryHook(); window.desk.openAccessibility(); applyHookState(); };
+      const b2 = document.createElement('button'); b2.className = 'btn sec'; b2.textContent = 'Tentar de novo';
+      b2.onclick = async () => { appSettings = await window.desk.retryHook(); applyHookState(); if (appSettings.hookState !== 'on') toast('Ainda sem permissão. Se já liberou, feche e abra o Respawn.'); };
+      row.append(b1, b2);
+      return;
+    }
+    n.textContent = 'Não consegui ativar os atalhos globais — por enquanto eles só funcionam com o Respawn em foco.' + (s.hookError ? ` (${s.hookError})` : '');
+  }
+  function applyHookState(){ hookOn = !!(appSettings && appSettings.hookState === 'on'); renderSettings(); renderControls(); }
+
+  // tecla → nome curto para mostrar
+  const KEY_NAMES = { Space: 'Espaço', ControlLeft: 'Ctrl', ControlRight: 'Ctrl direito', ShiftLeft: 'Shift', ShiftRight: 'Shift direito',
+    AltLeft: isMacUI ? 'Option' : 'Alt', AltRight: isMacUI ? 'Option direito' : 'Alt Gr', MetaLeft: isMacUI ? 'Cmd' : 'Win', MetaRight: isMacUI ? 'Cmd direito' : 'Win direito',
+    CapsLock: 'Caps Lock', Tab: 'Tab', Enter: 'Enter', Backspace: 'Backspace', Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End',
+    PageUp: 'Page Up', PageDown: 'Page Down', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', NumLock: 'Num Lock',
+    ScrollLock: 'Scroll Lock', PrintScreen: 'Print Screen', Pause: 'Pause' };
+  function keyLabel(e){
+    if (KEY_NAMES[e.code]) return KEY_NAMES[e.code];
+    if (/^Numpad/.test(e.code)) return 'Num ' + e.code.slice(6).replace('Multiply', '*').replace('Add', '+').replace('Subtract', '-').replace('Divide', '/').replace('Decimal', '.');
+    if (/^F\d+$/.test(e.code)) return e.code;
+    if (e.key && e.key.length === 1 && e.key !== ' ') return e.key.toUpperCase();
+    return e.code;
+  }
+  async function setBind(action, b){
+    for (const a of Object.keys(cfg.binds)) if (a !== action && b && JSON.stringify(cfg.binds[a]) === JSON.stringify(b)) cfg.binds[a] = null;
+    cfg.binds[action] = b; saveCfg();
+    capturing = null;
+    if (window.desk) { try { appSettings = await window.desk.setAppSettings({ binds: cfg.binds }); } catch {} applyHookState(); }
+    else renderSettings();
+    renderControls();
+  }
+  document.querySelectorAll('[data-bind]').forEach(b => b.onclick = () => { capturing = capturing === b.dataset.bind ? null : b.dataset.bind; renderSettings(); });
+  document.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => setBind(b.dataset.clear, null));
+
+  // teclado: escolher tecla e, quando os atalhos globais não estão ativos, atalhos com a janela em foco
+  const typingTarget = t => t && ((t.tagName === 'INPUT' && !['checkbox', 'range', 'radio', 'button'].includes(t.type)) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+  function localHotkey(match, down, e){
+    if (hookOn || capturing) return;
+    if (down && typingTarget(e.target)) return;
+    for (const [a, b] of Object.entries(cfg.binds)) if (b && match(b)) { if (down) e.preventDefault(); onHotkey(a, down); }
+  }
+  document.addEventListener('keydown', e => {
+    if (capturing) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.code === 'Escape') { capturing = null; renderSettings(); return; }
+      setBind(capturing, { code: e.code, label: keyLabel(e) });
+      return;
+    }
+    if (e.code === 'Escape' && !$('settings').classList.contains('hide')) { closeSettings(); return; }
+    if (e.repeat) return;
+    localHotkey(b => b.code === e.code, true, e);
+  }, true);
+  document.addEventListener('keyup', e => localHotkey(b => b.code === e.code, false, e), true);
+  const MOUSE = { 1: 3, 3: 4, 4: 5 };   // botão do navegador -> número usado nos atalhos
+  document.addEventListener('mousedown', e => {
+    const m = MOUSE[e.button];
+    if (capturing && m) { e.preventDefault(); setBind(capturing, { mouse: m, label: m === 3 ? 'Botão do meio' : 'Mouse ' + m }); return; }
+    if (m) localHotkey(b => b.mouse === m, true, e);
+  }, true);
+  document.addEventListener('mouseup', e => { const m = MOUSE[e.button]; if (m) localHotkey(b => b.mouse === m, false, e); }, true);
+  window.addEventListener('blur', () => { if (!hookOn && pttDown) onHotkey('ptt', false); });
+
+  // ligações dos controles da tela de configurações
+  const bindCheck = (id, key, after) => $(id).onchange = () => { cfg[key] = $(id).checked; saveCfg(); after && after(); renderSettings(); renderControls(); };
+  $('sIn').onchange = () => { cfg.inputId = $('sIn').value; saveCfg(); reloadMic(); };
+  $('sOut').onchange = () => { cfg.outputId = $('sOut').value; saveCfg(); applyOutput(); sfx('peerJoin'); };
+  $('sCam').onchange = () => { cfg.camId = $('sCam').value; saveCfg(); restartCam(); };
+  $('sInVol').oninput = () => { cfg.inVol = +$('sInVol').value; saveCfg(); if (mic) mic.inGain.gain.value = cfg.inVol; $('sInVolV').textContent = Math.round(cfg.inVol * 100) + '%'; };
+  $('sOutVol').oninput = () => { cfg.outVol = +$('sOutVol').value; saveCfg(); for (const p of peers.values()) applyVolume(p); $('sOutVolV').textContent = Math.round(cfg.outVol * 100) + '%'; };
+  $('sMode').querySelectorAll('button').forEach(b => b.onclick = () => { cfg.mode = b.dataset.v; pttDown = false; saveCfg(); renderSettings(); renderControls(); });
+  bindCheck('sAuto', 'autoSens');
+  $('sSens').oninput = () => { cfg.sens = +$('sSens').value; saveCfg(); meterPaint(); };
+  bindCheck('sNs', 'ns', reloadMic); bindCheck('sEc', 'ec', reloadMic); bindCheck('sAgc', 'agc', reloadMic);
+  $('sTest').onclick = toggleMicTest;
+  bindCheck('sSfx', 'sfx'); bindCheck('sSfxVoice', 'sfxVoice'); bindCheck('sSfxMute', 'sfxMute'); bindCheck('sSfxMsg', 'sfxMsg');
+  $('sSfxVol').oninput = () => { cfg.sfxVol = +$('sSfxVol').value; saveCfg(); };
+  $('sSfxVol').onchange = () => sfx('peerJoin');
+  bindCheck('sNotifMsg', 'notifyMsg', () => { if (cfg.notifyMsg && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(()=>{}); });
+  bindCheck('sNotifMention', 'notifyMention');
+  $('sSfxTest').onclick = () => { const seq = ['peerJoin', 'mute', 'unmute', 'msg', 'mention', 'peerLeave']; const was = lastMsgSound; seq.forEach((k, i) => setTimeout(() => { lastMsgSound = 0; sfx(k); }, i * 450)); lastMsgSound = was; };
+  bindCheck('sAutoJoin', 'autoJoin');
+  $('sTray').onchange = async () => { appSettings = await window.desk.setAppSettings({ closeToTray: $('sTray').checked }); renderSettings(); };
+  $('sLogin').onchange = async () => { appSettings = await window.desk.setAppSettings({ openAtLogin: $('sLogin').checked }); renderSettings(); };
+
+  // ---------- integração com o app (atalhos globais e bandeja) ----------
+  if (window.desk) {
+    window.desk.onHotkey(h => { if (h && !capturing) onHotkey(h.action, !!h.down); });
+    window.desk.onWindowFocus(v => { appFocused = v; if (v && unread) { unread = 0; updateUnread(); } });
+    window.desk.onTrayAction(a => { if (a === 'mute') toggleMic(); else if (a === 'deafen') setDeaf(!deaf); else if (a === 'leave') leaveVoice(); });
+    window.desk.getAppSettings().then(s => {
+      appSettings = s;
+      // os atalhos ficam guardados no app; se só existirem aqui (versão anterior), manda para o app
+      const local = Object.values(cfg.binds).some(Boolean), app = Object.values(s.binds || {}).some(Boolean);
+      if (app || !local) { cfg.binds = Object.assign({}, DEF_CFG.binds, s.binds || {}); saveCfg(); }
+      else window.desk.setAppSettings({ binds: cfg.binds }).then(x => { appSettings = x; applyHookState(); });
+      applyHookState();
+    }).catch(()=>{});
+  }
+
+  // diagnóstico (só ligado nos testes)
+  if (store.get('rs-debug', false)) window.__rsPcs = () => [...peers.values()].filter(p => p.call && p.call.peerConnection).map(p => ({ name: p.name, pc: p.call.peerConnection }));
+  if (store.get('rs-debug', false)) window.__rs = () => ({ pttDown, gateOn, micOn, deaf, mode: cfg.mode, micLevel, thr: threshold(), hookOn, users: [...micUsers], voice: myVoice, tray: appSettings && appSettings.trayAvailable, unread });
   window.addEventListener('beforeunload', () => { try { hub && hub.destroy(); } catch {} try { peer && peer.destroy(); } catch {} });
   renderControls();
+  renderChannels();
+  // entra sozinho na última sala
+  if (store.get('rs-skip-auto', false)) store.set('rs-skip-auto', false);
+  else if (cfg.autoJoin && $('nameIn').value.trim() && $('codeIn').value.trim().length >= 4) enter();
 })();
 </script>
 </body>

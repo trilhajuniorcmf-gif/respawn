@@ -1,5 +1,5 @@
 // Respawn — processo principal (Electron)
-const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences, shell, Menu, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -7,39 +7,102 @@ const { spawn } = require('child_process');
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
 let win = null;
+let tray = null;
+let quitting = false;
 
-// só uma janela do app por vez (duas abertas brigariam pela mesma sala)
-if (!app.requestSingleInstanceLock()) { app.quit(); }
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+// sons do app e áudio da galera tocam sem precisar clicar antes
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-function createWindow() {
+// ---------- autoteste (usado pelo GitHub para conferir o instalador) ----------
+if (process.env.RESPAWN_SELFTEST) {
+  app.whenReady().then(() => {
+    const out = { version: app.getVersion(), platform: process.platform, arch: process.arch };
+    try { require('uiohook-napi'); out.hotkeys = 'ok'; } catch (e) { out.hotkeys = 'erro: ' + e.message; }
+    out.peerjs = fs.existsSync(path.join(__dirname, 'node_modules', 'peerjs', 'dist', 'peerjs.min.js')) ? 'ok' : 'faltando';
+    out.trayIcon = fs.existsSync(path.join(__dirname, 'app', 'assets', isMac ? 'trayTemplate.png' : 'tray.png')) ? 'ok' : 'faltando';
+    out.audiocap = fs.existsSync(helperPath()) ? 'ok' : 'faltando';
+    try { fs.writeFileSync(process.env.RESPAWN_SELFTEST, JSON.stringify(out, null, 2)); } catch {}
+    app.exit(0);
+  });
+} else {
+  // só uma janela do app por vez (duas abertas brigariam pela mesma sala)
+  if (!app.requestSingleInstanceLock()) { app.quit(); }
+  app.on('second-instance', () => showWindow());
+  app.whenReady().then(start);
+}
+
+// ---------- configurações guardadas pelo app ----------
+const DEFAULTS = { closeToTray: true, openAtLogin: false, trayNoticeShown: false, binds: { ptt: null, mute: null, deafen: null } };
+let settings = null;
+function settingsFile() { return path.join(app.getPath('userData'), 'settings.json'); }
+function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) || {}; } catch {}
+  const out = Object.assign({}, DEFAULTS, s);
+  out.binds = Object.assign({}, DEFAULTS.binds, s.binds || {});
+  return out;
+}
+function saveSettings() {
+  try {
+    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
+  } catch {}
+}
+
+// ---------- janela ----------
+function createWindow(hidden) {
   win = new BrowserWindow({
-    width: 1200, height: 780, minWidth: 720, minHeight: 520,
+    width: 1240, height: 800, minWidth: 760, minHeight: 540,
+    show: false,
     title: 'Respawn',
     backgroundColor: '#151922',
     autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'app', 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false // não pausar a chamada quando a janela estiver em segundo plano
+      backgroundThrottling: false // a chamada continua igual com a janela escondida
     }
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  win.once('ready-to-show', () => { if (!hidden) win.show(); });
   // links externos abrem no navegador, nunca dentro do app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', e => e.preventDefault());
+  // avisa a interface quando a janela ganha/perde foco ou vai para a bandeja (conta as mensagens não lidas)
+  win.on('focus', () => { win.flashFrame(false); sendUI('win-focus', true); });
+  win.on('blur', () => sendUI('win-focus', false));
+  win.on('hide', () => sendUI('win-focus', false));
+  win.on('minimize', () => sendUI('win-focus', false));
+  win.on('show', () => sendUI('win-focus', win.isFocused()));
+  win.on('close', e => {
+    if (quitting || !settings.closeToTray || !tray) return;
+    e.preventDefault();
+    win.hide();
+    if (isWin && !settings.trayNoticeShown) {
+      settings.trayNoticeShown = true; saveSettings();
+      try { tray.displayBalloon({ title: 'O Respawn continua aberto', content: 'Ele fica aqui perto do relógio. Para fechar de vez, clique com o botão direito e escolha "Fechar o Respawn".', iconType: 'info' }); } catch {}
+    }
+  });
   win.on('closed', () => { stopAudio(); win = null; });
 }
 
-app.whenReady().then(async () => {
+function showWindow() {
+  if (!win) { createWindow(false); return; }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+async function start() {
+  settings = loadSettings();
   if (!isMac) Menu.setApplicationMenu(null);
-  const allowed = new Set(['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'display-capture']);
+  const allowed = new Set(['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'display-capture', 'speaker-selection']);
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed.has(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => allowed.has(perm));
   // plano B para capturar a imagem: a interface escolhe a fonte e chama getDisplayMedia
@@ -49,11 +112,177 @@ app.whenReady().then(async () => {
       .catch(() => cb({}));
   });
   if (isMac) { try { await systemPreferences.askForMediaAccess('microphone'); } catch {} }
-  createWindow();
-  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+
+  // aberto junto com o computador: começa só na bandeja
+  let atLogin = process.argv.includes('--hidden');
+  if (isMac) { try { atLogin = atLogin || app.getLoginItemSettings().wasOpenedAtLogin; } catch {} }
+
+  createTray();
+  createWindow(atLogin && !!tray);
+  if (hasBinds()) startHook(false);
+  app.on('activate', () => showWindow());
+}
+
+app.on('window-all-closed', () => { if (!process.env.RESPAWN_SELFTEST) { stopAudio(); app.quit(); } });
+app.on('before-quit', () => { quitting = true; stopAudio(); stopHook(); });
+
+// ---------- bandeja (perto do relógio) ----------
+let trayState = { muted: false, deaf: false, voice: '', unread: 0 };
+function asset(name) { return path.join(__dirname, 'app', 'assets', name); }
+function trayImage() {
+  if (isMac) {
+    const img = nativeImage.createFromPath(asset('trayTemplate.png'));
+    img.setTemplateImage(true);
+    return img;
+  }
+  return nativeImage.createFromPath(asset(trayState.muted || trayState.deaf ? 'tray-muted.png' : 'tray.png'));
+}
+function createTray() {
+  try {
+    tray = new Tray(trayImage());
+    tray.on('click', () => { if (!isMac) showWindow(); });
+    updateTray();
+  } catch { tray = null; }
+}
+function sendUI(channel, data) { if (win && !win.isDestroyed()) win.webContents.send(channel, data); }
+function updateTray() {
+  if (!tray) return;
+  try { tray.setImage(trayImage()); } catch {}
+  const tip = ['Respawn'];
+  if (trayState.voice) tip.push('Na voz · ' + trayState.voice);
+  if (trayState.deaf) tip.push('Som desligado'); else if (trayState.muted) tip.push('Microfone mutado');
+  if (trayState.unread) tip.push(trayState.unread === 1 ? '1 mensagem nova' : trayState.unread + ' mensagens novas');
+  tray.setToolTip(tip.join(' — '));
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir o Respawn', click: showWindow },
+    { type: 'separator' },
+    { label: 'Mutar microfone', type: 'checkbox', checked: !!trayState.muted, click: () => sendUI('tray-action', 'mute') },
+    { label: 'Ensurdecer', type: 'checkbox', checked: !!trayState.deaf, click: () => sendUI('tray-action', 'deafen') },
+    { label: 'Sair da voz', enabled: !!trayState.voice, click: () => sendUI('tray-action', 'leave') },
+    { type: 'separator' },
+    { label: 'Fechar o Respawn', click: () => { quitting = true; app.quit(); } }
+  ]));
+  if (isMac) { try { app.setBadgeCount(trayState.unread || 0); } catch {} }
+}
+ipcMain.on('tray-state', (_e, s) => {
+  if (!s || typeof s !== 'object') return;
+  const next = { muted: !!s.muted, deaf: !!s.deaf, voice: String(s.voice || '').slice(0, 40), unread: Math.max(0, Math.min(999, s.unread | 0)) };
+  if (JSON.stringify(next) === JSON.stringify(trayState)) return;
+  trayState = next;
+  updateTray();
 });
-app.on('window-all-closed', () => { stopAudio(); app.quit(); });
-app.on('before-quit', stopAudio);
+ipcMain.on('attention', () => {
+  if (!win || win.isFocused()) return;
+  win.flashFrame(true);
+  if (isMac) { try { app.dock.bounce('informational'); } catch {} }
+});
+ipcMain.on('show-window', () => showWindow());
+
+// ---------- atalhos globais (funcionam com o jogo em foco) ----------
+// uiohook-napi escuta teclado e mouse do sistema; o Respawn só reage às teclas configuradas.
+let hook = null, hookState = 'off', hookError = '';
+const pressed = new Set();
+let HOOK_CODES = null;   // código da tecla no navegador -> código do uiohook
+
+function buildCodes() {
+  if (HOOK_CODES) return HOOK_CODES;
+  HOOK_CODES = {};
+  let K = {};
+  try { K = require('uiohook-napi').UiohookKey || {}; } catch {}
+  const map = {
+    ControlLeft: 'Ctrl', ControlRight: 'CtrlRight', ShiftLeft: 'Shift', ShiftRight: 'ShiftRight',
+    AltLeft: 'Alt', AltRight: 'AltRight', MetaLeft: 'Meta', MetaRight: 'MetaRight'
+  };
+  for (const name of Object.keys(K)) {
+    let code = name;
+    if (/^[A-Z]$/.test(name)) code = 'Key' + name;
+    else if (/^[0-9]$/.test(name)) code = 'Digit' + name;
+    HOOK_CODES[code] = K[name];
+  }
+  for (const [code, name] of Object.entries(map)) if (K[name] != null) HOOK_CODES[code] = K[name];
+  return HOOK_CODES;
+}
+function bindId(b) {
+  if (!b || typeof b !== 'object') return null;
+  if (b.mouse) return 'm' + (b.mouse | 0);
+  const k = buildCodes()[b.code];
+  return k != null ? 'k' + k : null;
+}
+function hasBinds() { return Object.values(settings.binds).some(Boolean); }
+
+function onInput(id, down) {
+  if (down) { if (pressed.has(id)) return; pressed.add(id); }   // ignora repetição da tecla segurada
+  else pressed.delete(id);
+  for (const [action, b] of Object.entries(settings.binds)) {
+    if (bindId(b) === id) sendUI('hotkey', { action, down });
+  }
+}
+
+function startHook(prompt) {
+  if (hook) return hookState;
+  if (isMac) {
+    let trusted = false;
+    try { trusted = systemPreferences.isTrustedAccessibilityClient(!!prompt); } catch {}
+    if (!trusted) { hookState = 'needs-permission'; return hookState; }
+  }
+  try {
+    const { uIOhook } = require('uiohook-napi');
+    uIOhook.on('keydown', e => onInput('k' + e.keycode, true));
+    uIOhook.on('keyup', e => onInput('k' + e.keycode, false));
+    // botões do meio e laterais do mouse (os laterais são os mais usados para falar)
+    uIOhook.on('mousedown', e => { if (e.button >= 3) onInput('m' + e.button, true); });
+    uIOhook.on('mouseup', e => { if (e.button >= 3) onInput('m' + e.button, false); });
+    uIOhook.start();
+    hook = uIOhook; hookState = 'on'; hookError = '';
+  } catch (e) {
+    hookState = 'error'; hookError = String((e && e.message) || e).slice(0, 200);
+  }
+  return hookState;
+}
+function stopHook() {
+  if (!hook) return;
+  try { hook.stop(); } catch {}
+  hook = null; hookState = 'off'; pressed.clear();
+}
+
+function cleanBind(b) {
+  if (!b || typeof b !== 'object') return null;
+  const label = String(b.label || '').slice(0, 30);
+  if (b.mouse) { const m = b.mouse | 0; return [3, 4, 5].includes(m) ? { mouse: m, label } : null; }
+  if (typeof b.code === 'string' && /^[A-Za-z0-9]{1,24}$/.test(b.code)) return { code: b.code, label };
+  return null;
+}
+function publicSettings() {
+  const globalOk = {};
+  for (const [a, b] of Object.entries(settings.binds)) globalOk[a] = !!(b && bindId(b));
+  let openAtLogin = settings.openAtLogin;
+  try { openAtLogin = app.getLoginItemSettings().openAtLogin; } catch {}
+  return {
+    version: app.getVersion(), platform: process.platform,
+    closeToTray: settings.closeToTray, openAtLogin, binds: settings.binds,
+    hookState, hookError, globalOk, trayAvailable: !!tray
+  };
+}
+ipcMain.handle('app-settings', () => publicSettings());
+ipcMain.handle('app-settings-set', (_e, patch) => {
+  if (!patch || typeof patch !== 'object') return publicSettings();
+  if ('closeToTray' in patch) settings.closeToTray = !!patch.closeToTray;
+  if ('openAtLogin' in patch) {
+    settings.openAtLogin = !!patch.openAtLogin;
+    try { app.setLoginItemSettings({ openAtLogin: settings.openAtLogin, args: ['--hidden'] }); } catch {}
+  }
+  if (patch.binds && typeof patch.binds === 'object') {
+    for (const a of ['ptt', 'mute', 'deafen']) if (a in patch.binds) settings.binds[a] = cleanBind(patch.binds[a]);
+    pressed.clear();
+    if (hasBinds()) startHook(false);
+  }
+  saveSettings();
+  return publicSettings();
+});
+ipcMain.handle('hook-retry', () => { startHook(true); return publicSettings(); });
+ipcMain.handle('open-accessibility', () => {
+  if (isMac) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
+});
 
 // ---------- permissões ----------
 ipcMain.handle('ask-camera', async () => {
@@ -101,7 +330,7 @@ function ownBundlePrefix() {
   // no Mac, os processos de áudio do Electron têm identificadores que começam com o do app
   return app.isPackaged ? 'com.respawn.app' : 'com.github.Electron';
 }
-function sendStatus(s) { if (win && !win.isDestroyed()) win.webContents.send('audio-status', s); }
+function sendStatus(s) { sendUI('audio-status', s); }
 
 function stopAudio() {
   if (audioProc) {

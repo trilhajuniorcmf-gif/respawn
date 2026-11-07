@@ -39,6 +39,18 @@ jobs:
           Get-Content err.txt
           if ($p.ExitCode -ne 2) { throw "audiocap.exe não respondeu como esperado (código $($p.ExitCode))" }
           Write-Host "OK: audiocap.exe incluído e executa"
+      - name: Autoteste do app montado (atalhos, conexão, bandeja e som)
+        shell: pwsh
+        run: |
+          $out = "$PWD\selftest.json"
+          $env:RESPAWN_SELFTEST = $out
+          $p = Start-Process -FilePath "dist\win-unpacked\Respawn.exe" -PassThru
+          Wait-Process -Id $p.Id -Timeout 90
+          if (!(Test-Path $out)) { throw "o app não respondeu ao autoteste" }
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          $r | Format-List
+          foreach ($k in 'hotkeys','peerjs','trayIcon','audiocap') { if ($r.$k -ne 'ok') { throw "autoteste falhou em ${k}: $($r.$k)" } }
+          Write-Host "OK: autoteste do app passou"
       - name: Teste da captura de som (informativo; o servidor do GitHub pode não ter placa de som)
         continue-on-error: true
         shell: pwsh
@@ -90,6 +102,12 @@ jobs:
           cat err.txt
           [ "$code" = "1" ] || { echo "audiocap não respondeu como esperado ($code)"; exit 1; }
           echo "OK: audiocap incluído, universal e executa"
+          lipo -info "$APP"/Contents/Resources/app.asar.unpacked/node_modules/uiohook-napi/prebuilds/darwin-*/*.node
+          RESPAWN_SELFTEST="$PWD/selftest.json" "$APP/Contents/MacOS/Respawn" &
+          PID=$!; for i in $(seq 1 60); do [ -f selftest.json ] && break; sleep 1; done
+          kill $PID 2>/dev/null || true
+          cat selftest.json
+          node -e "const r=require('./selftest.json'); for (const k of ['hotkeys','peerjs','trayIcon','audiocap']) if (r[k] !== 'ok') { console.error('autoteste falhou em', k, r[k]); process.exit(1); } console.log('OK: autoteste do app passou')"
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p dmgroot
           cp -R "$APP" dmgroot/
