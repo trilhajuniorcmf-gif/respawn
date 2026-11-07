@@ -64,7 +64,7 @@
       "category": "public.app-category.games",
       "identity": null,
       "minimumSystemVersion": "13.0",
-      "x64ArchFiles": "Contents/Resources/native/*",
+      "x64ArchFiles": "Contents/Resources/{native/*,app.asar.unpacked/node_modules/uiohook-napi/prebuilds/darwin-*/*.node}",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Para você falar com a galera.",
         "NSCameraUsageDescription": "Para mostrar sua câmera na chamada.",
