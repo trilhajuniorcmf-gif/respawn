@@ -1,5 +1,5 @@
 // Respawn — processo principal (Electron)
-const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences, shell, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences, shell, Menu, Tray, nativeImage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -20,6 +20,7 @@ if (process.env.RESPAWN_SELFTEST) {
     try { require('uiohook-napi'); out.hotkeys = 'ok'; } catch (e) { out.hotkeys = 'erro: ' + e.message; }
     out.peerjs = fs.existsSync(path.join(__dirname, 'node_modules', 'peerjs', 'dist', 'peerjs.min.js')) ? 'ok' : 'faltando';
     out.trayIcon = fs.existsSync(path.join(__dirname, 'app', 'assets', isMac ? 'trayTemplate.png' : 'tray.png')) ? 'ok' : 'faltando';
+    out.overlay = fs.existsSync(path.join(__dirname, 'app', 'overlay.html')) && fs.existsSync(path.join(__dirname, 'overlay-preload.js')) ? 'ok' : 'faltando';
     out.audiocap = fs.existsSync(helperPath()) ? 'ok' : 'faltando';
     try { fs.writeFileSync(process.env.RESPAWN_SELFTEST, JSON.stringify(out, null, 2)); } catch {}
     app.exit(0);
@@ -32,7 +33,8 @@ if (process.env.RESPAWN_SELFTEST) {
 }
 
 // ---------- configurações guardadas pelo app ----------
-const DEFAULTS = { closeToTray: true, openAtLogin: false, trayNoticeShown: false, binds: { ptt: null, mute: null, deafen: null } };
+const DEFAULTS = { closeToTray: true, openAtLogin: false, trayNoticeShown: false, binds: { ptt: null, mute: null, deafen: null },
+                   overlay: { enabled: true, corner: 'tl', msgs: true } };
 let settings = null;
 function settingsFile() { return path.join(app.getPath('userData'), 'settings.json'); }
 function loadSettings() {
@@ -40,6 +42,7 @@ function loadSettings() {
   try { s = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) || {}; } catch {}
   const out = Object.assign({}, DEFAULTS, s);
   out.binds = Object.assign({}, DEFAULTS.binds, s.binds || {});
+  out.overlay = Object.assign({}, DEFAULTS.overlay, s.overlay || {});
   return out;
 }
 function saveSettings() {
@@ -75,11 +78,11 @@ function createWindow(hidden) {
   });
   win.webContents.on('will-navigate', e => e.preventDefault());
   // avisa a interface quando a janela ganha/perde foco ou vai para a bandeja (conta as mensagens não lidas)
-  win.on('focus', () => { win.flashFrame(false); sendUI('win-focus', true); });
-  win.on('blur', () => sendUI('win-focus', false));
-  win.on('hide', () => sendUI('win-focus', false));
-  win.on('minimize', () => sendUI('win-focus', false));
-  win.on('show', () => sendUI('win-focus', win.isFocused()));
+  win.on('focus', () => { win.flashFrame(false); sendUI('win-focus', true); updateOverlay(); });
+  win.on('blur', () => { sendUI('win-focus', false); updateOverlay(); });
+  win.on('hide', () => { sendUI('win-focus', false); updateOverlay(); });
+  win.on('minimize', () => { sendUI('win-focus', false); updateOverlay(); });
+  win.on('show', () => { sendUI('win-focus', win.isFocused()); updateOverlay(); });
   win.on('close', e => {
     if (quitting || !settings.closeToTray || !tray) return;
     e.preventDefault();
@@ -89,7 +92,7 @@ function createWindow(hidden) {
       try { tray.displayBalloon({ title: 'O Respawn continua aberto', content: 'Ele fica aqui perto do relógio. Para fechar de vez, clique com o botão direito e escolha "Fechar o Respawn".', iconType: 'info' }); } catch {}
     }
   });
-  win.on('closed', () => { stopAudio(); win = null; });
+  win.on('closed', () => { stopAudio(); win = null; if (overlay && !overlay.isDestroyed()) overlay.destroy(); });
 }
 
 function showWindow() {
@@ -119,6 +122,7 @@ async function start() {
 
   createTray();
   createWindow(atLogin && !!tray);
+  try { screen.on('display-metrics-changed', placeOverlay); screen.on('display-removed', placeOverlay); } catch {}
   if (hasBinds()) startHook(false);
   app.on('activate', () => showWindow());
 }
@@ -159,6 +163,7 @@ function updateTray() {
     { label: 'Mutar microfone', type: 'checkbox', checked: !!trayState.muted, click: () => sendUI('tray-action', 'mute') },
     { label: 'Ensurdecer', type: 'checkbox', checked: !!trayState.deaf, click: () => sendUI('tray-action', 'deafen') },
     { label: 'Sair da voz', enabled: !!trayState.voice, click: () => sendUI('tray-action', 'leave') },
+    { label: 'Overlay no jogo', type: 'checkbox', checked: !!settings.overlay.enabled, click: (it) => { settings.overlay.enabled = it.checked; saveSettings(); updateOverlay(); sendUI('app-settings-changed'); } },
     { type: 'separator' },
     { label: 'Fechar o Respawn', click: () => { quitting = true; app.quit(); } }
   ]));
@@ -177,6 +182,60 @@ ipcMain.on('attention', () => {
   if (isMac) { try { app.dock.bounce('informational'); } catch {} }
 });
 ipcMain.on('show-window', () => showWindow());
+
+// ---------- overlay no jogo ----------
+// Janela transparente, sempre no topo, que não pega cliques: mostra quem está falando por cima do jogo.
+// Aparece só quando você está na voz e o Respawn não está em foco.
+const OW = 300, OH = 460;
+let overlay = null, ovState = null, ovAvatars = {};
+function ensureOverlay() {
+  if (overlay && !overlay.isDestroyed()) return overlay;
+  overlay = new BrowserWindow({
+    width: OW, height: OH, show: false, frame: false, transparent: true, resizable: false, movable: false,
+    minimizable: false, maximizable: false, focusable: false, skipTaskbar: true, hasShadow: false,
+    alwaysOnTop: true, fullscreenable: false, backgroundColor: '#00000000', title: 'Respawn overlay',
+    webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+  });
+  overlay.setIgnoreMouseEvents(true);
+  try { overlay.setAlwaysOnTop(true, 'screen-saver'); } catch {}
+  if (isMac) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {} }
+  overlay.loadFile(path.join(__dirname, 'app', 'overlay.html'));
+  overlay.webContents.on('did-finish-load', () => sendOverlay(true));
+  overlay.on('closed', () => { overlay = null; });
+  placeOverlay();
+  return overlay;
+}
+function placeOverlay() {
+  if (!overlay || overlay.isDestroyed()) return;
+  let wa;
+  try { wa = screen.getPrimaryDisplay().workArea; } catch { return; }
+  const c = settings.overlay.corner || 'tl', m = 12;
+  const x = c[1] === 'r' ? wa.x + wa.width - OW - m : wa.x + m;
+  const y = c[0] === 'b' ? wa.y + wa.height - OH - m : wa.y + m;
+  overlay.setBounds({ x: Math.round(x), y: Math.round(y), width: OW, height: OH });
+}
+function sendOverlay(withAvatars) {
+  if (!overlay || overlay.isDestroyed()) return;
+  const s = Object.assign({}, ovState || {}, { corner: settings.overlay.corner });
+  if (!settings.overlay.msgs) s.msgs = [];
+  overlay.webContents.send('ov-update', s);
+  if (withAvatars) overlay.webContents.send('ov-avatars', ovAvatars);
+}
+function updateOverlay() {
+  if (!settings) return;
+  const appInFront = win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused();
+  const want = settings.overlay.enabled && ovState && ovState.show && (ovState.preview || !appInFront);
+  if (!want) { if (overlay && !overlay.isDestroyed() && overlay.isVisible()) overlay.hide(); return; }
+  const fresh = !overlay || overlay.isDestroyed();
+  ensureOverlay();
+  if (!fresh) sendOverlay(false);
+  if (!overlay.isVisible()) overlay.showInactive();
+}
+ipcMain.on('overlay-state', (_e, s) => { ovState = (s && typeof s === 'object') ? s : null; updateOverlay(); });
+ipcMain.on('overlay-avatars', (_e, a) => {
+  ovAvatars = (a && typeof a === 'object') ? a : {};
+  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('ov-avatars', ovAvatars);
+});
 
 // ---------- atalhos globais (funcionam com o jogo em foco) ----------
 // uiohook-napi escuta teclado e mouse do sistema; o Respawn só reage às teclas configuradas.
@@ -259,7 +318,7 @@ function publicSettings() {
   try { openAtLogin = app.getLoginItemSettings().openAtLogin; } catch {}
   return {
     version: app.getVersion(), platform: process.platform,
-    closeToTray: settings.closeToTray, openAtLogin, binds: settings.binds,
+    closeToTray: settings.closeToTray, openAtLogin, binds: settings.binds, overlay: settings.overlay,
     hookState, hookError, globalOk, trayAvailable: !!tray
   };
 }
@@ -270,6 +329,13 @@ ipcMain.handle('app-settings-set', (_e, patch) => {
   if ('openAtLogin' in patch) {
     settings.openAtLogin = !!patch.openAtLogin;
     try { app.setLoginItemSettings({ openAtLogin: settings.openAtLogin, args: ['--hidden'] }); } catch {}
+  }
+  if (patch.overlay && typeof patch.overlay === 'object') {
+    const o = patch.overlay;
+    if ('enabled' in o) settings.overlay.enabled = !!o.enabled;
+    if ('msgs' in o) settings.overlay.msgs = !!o.msgs;
+    if (['tl', 'tr', 'bl', 'br'].includes(o.corner)) settings.overlay.corner = o.corner;
+    placeOverlay(); updateOverlay(); updateTray();
   }
   if (patch.binds && typeof patch.binds === 'object') {
     for (const a of ['ptt', 'mute', 'deafen']) if (a in patch.binds) settings.binds[a] = cleanBind(patch.binds[a]);

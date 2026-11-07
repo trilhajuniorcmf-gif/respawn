@@ -105,6 +105,14 @@
   .tile .tools button:hover{background:var(--accent);color:#140904}
   .tile .tools input{width:80px;accent-color:var(--accent)}
   .tile .tools .volw{background:rgba(5,6,10,.75);padding:3px 8px;display:flex;align-items:center;gap:4px;font-size:12px}
+  .tile .qbadge{position:absolute;left:8px;top:8px;background:rgba(5,6,10,.78);padding:2px 8px;font:600 12px var(--display);letter-spacing:.03em;color:var(--green);max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
+  .tile .qbadge.warn{color:var(--yellow)}
+  .tile.screen .tools [data-act="cinema"]{background:var(--accent);color:#140904;font-weight:600}
+  .spot-main .tile.screen .tools{opacity:1}
+  body.cinema .rail,body.cinema .side,body.cinema .members,body.cinema .main-head,body.cinema .msgs,body.cinema .typing,body.cinema .composer,body.cinema .spot-strip{display:none!important}
+  body.cinema .stage{height:auto;flex:1;border:0}
+  body.cinema .tiles{padding:0}
+  body.cinema .tile{border:0}
   .controls{display:flex;justify-content:center;gap:10px;padding:10px;background:#05060a;align-items:center}
   .cbtn{width:50px;height:50px;background:var(--bg3);display:grid;place-items:center;font-size:19px;position:relative}
   .cbtn:hover{background:var(--bg4)}
@@ -779,6 +787,10 @@
         renderAll(); maybeCall(p);
         break;
       }
+      case 'qlimit': {
+        p.qLimit = ['bandwidth', 'cpu'].includes(d.v) ? d.v : null;
+        break;
+      }
       case 'mids': {
         p.mids = { cam: String(d.cam), screen: String(d.screen) };
         mapRemote(p); renderAll();
@@ -895,6 +907,32 @@
       if (!/maxaveragebitrate=/.test(p)) p += ';maxaveragebitrate=128000';
       return 'a=fmtp:' + m[1] + ' ' + p;
     });
+  }
+
+  // vídeo: prefere VP9 (bem mais nítido para tela, sobretudo texto) e já começa a ligação com banda alta,
+  // em vez de subir devagar a partir de ~300 kbps (era o que deixava os primeiros segundos borrados)
+  function tuneSdp(sdp){
+    sdp = stereoSdp(sdp);
+    const lines = sdp.split('\r\n');
+    const codec = {}, apt = {}, hasFmtp = {};
+    for (const l of lines) {
+      let m = /^a=rtpmap:(\d+) ([^/]+)\//.exec(l); if (m) codec[m[1]] = m[2].toUpperCase();
+      m = /^a=fmtp:(\d+) (.*)$/.exec(l); if (m) { hasFmtp[m[1]] = true; const a = /apt=(\d+)/.exec(m[2]); if (a) apt[m[1]] = a[1]; }
+    }
+    const base = pt => codec[pt] === 'RTX' ? codec[apt[pt]] : codec[pt];
+    const rank = pt => ({ VP9: 0, H264: 1, VP8: 2 })[base(pt)] ?? 3;
+    const MAIN = ['VP9', 'VP8', 'H264', 'AV1'];
+    const out = [];
+    for (const l of lines) {
+      const mv = /^(m=video \d+ \S+ )(.*)$/.exec(l);
+      if (mv) { const pts = mv[2].split(' '); out.push(mv[1] + pts.map((pt, i) => [pt, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]).join(' ')); continue; }
+      const fm = /^a=fmtp:(\d+) (.*)$/.exec(l);
+      if (fm && MAIN.includes(codec[fm[1]]) && !/x-google-start-bitrate/.test(fm[2])) { out.push(l + ';x-google-start-bitrate=2500'); continue; }
+      out.push(l);
+      const rm = /^a=rtpmap:(\d+) ([^/]+)\//.exec(l);
+      if (rm && MAIN.includes(rm[2].toUpperCase()) && !hasFmtp[rm[1]]) out.push('a=fmtp:' + rm[1] + ' x-google-start-bitrate=2500');
+    }
+    return out.join('\r\n');
   }
 
   function makeBlank(){
@@ -1046,7 +1084,7 @@
   function maybeCall(p){
     if (!myVoice || p.voice !== myVoice || p.call || !peer || !p.conn || !p.conn.open) return;
     if (me.id < p.id) {
-      const c = peer.call(p.id, localStream, { sdpTransform: stereoSdp });
+      const c = peer.call(p.id, localStream, { sdpTransform: tuneSdp });
       if (c) setupCall(p, c);
     }
   }
@@ -1055,7 +1093,7 @@
     // recusa só se a pessoa com certeza está em outro canal (o aviso dela pode chegar depois da ligação)
     if (!myVoice || !p || (p.hello && p.voice && p.voice !== myVoice)) { c.close(); return; }
     if (p.call) { try { p.call.close(); } catch {} }
-    c.answer(localStream, { sdpTransform: stereoSdp });
+    c.answer(localStream, { sdpTransform: tuneSdp });
     setupCall(p, c);
   }
   function setupCall(p, c){
@@ -1147,30 +1185,39 @@
   }
 
   function applyTracksTo(p){
-    if (p.camSender && camSlot) p.camSender.replaceTrack(camTrack || camSlot).catch(()=>{});
+    if (p.camSender && camSlot) p.camSender.replaceTrack(camTrack || camSlot).then(applyQuality).catch(()=>{});
     if (p.screenSender && screenSlot) p.screenSender.replaceTrack(screenTrack || screenSlot).then(applyQuality).catch(()=>{});
   }
   function applyTracks(){ for (const p of peers.values()) if (p.call) applyTracksTo(p); renderAll(); }
 
-  // qualidade: com mais gente, cada envio fica um pouco mais leve (a internet de quem transmite é dividida)
-  const BITRATE = { '720-30': 2500000, '720-60': 4000000, '1080-30': 4500000, '1080-60': 8000000 };
+  // qualidade: teto de banda por amigo. Com mais gente, cada envio fica um pouco mais leve
+  // (a internet de quem transmite é dividida entre todos), mas nunca abaixo da metade.
+  const BITRATE = { '720-30': 3500000, '720-60': 5000000, '1080-30': 7000000, '1080-60': 10000000 };
   let quality = store.get('rs-quality', { res: '1080', fps: 30 });
   function setEnc(sender, fn){
     if (!sender) return;
     try {
       const p = sender.getParameters();
       if (!p.encodings || !p.encodings.length) return;
-      fn(p.encodings[0]);
+      fn(p.encodings[0], p);
       sender.setParameters(p).catch(()=>{});
     } catch {}
   }
   function applyQuality(){
     const calls = [...peers.values()].filter(p => p.call);
     const n = calls.length;
-    const factor = n <= 1 ? 1 : Math.max(0.35, 1.6 / n);
+    const factor = n <= 2 ? 1 : Math.max(0.5, 2 / n);
     for (const p of calls) {
-      if (screenTrack) setEnc(p.screenSender, e => { e.maxBitrate = Math.round((BITRATE[quality.res + '-' + quality.fps] || 4500000) * factor); e.maxFramerate = quality.fps; });
-      setEnc(p.camSender, e => { e.maxBitrate = n > 2 ? 700000 : 1500000; });
+      if (screenTrack) setEnc(p.screenSender, (e, prm) => {
+        e.maxBitrate = Math.round((BITRATE[quality.res + '-' + quality.fps] || 7000000) * factor);
+        e.maxFramerate = quality.fps;
+        e.scaleResolutionDownBy = 1;
+        e.priority = 'high'; e.networkPriority = 'high';
+        // se faltar internet ou processador, cai o fps — nunca a resolução (texto e detalhes continuam nítidos)
+        prm.degradationPreference = 'maintain-resolution';
+      });
+      // com a tela sendo transmitida, a câmera cede banda para ela
+      setEnc(p.camSender, e => { e.maxBitrate = screenTrack ? 500000 : (n > 2 ? 700000 : 1500000); e.priority = 'low'; e.networkPriority = 'low'; });
     }
   }
   function setAudioBitrate(bps){
@@ -1368,7 +1415,8 @@
   function beginScreen(track, sourceId, withSound){
     if (screenTrack) stopScreen(true);
     screenTrack = track; screenOn = true; screenSourceId = sourceId;
-    try { screenTrack.contentHint = (withSound || quality.fps >= 60) ? 'motion' : 'detail'; } catch {}
+    // "detail" otimiza nitidez (texto, HUD); em 60 fps o foco é movimento fluido
+    try { screenTrack.contentHint = quality.fps >= 60 ? 'motion' : 'detail'; } catch {}
     screenTrack.onended = () => { if (screenTrack === track) stopScreen(); };
     applyTracks(); broadcastState();
   }
@@ -1570,7 +1618,9 @@ registerProcessor('feeder', Feeder);`;
       t = document.createElement('div');
       t.className = 'tile';
       t.innerHTML = `<div class="av tile-av"></div><video autoplay playsinline muted></video><div class="label"></div>
-        <div class="tools"><span class="volw hidden">🔉<input type="range" min="0" max="1" step="0.05"></span><button data-act="pin" title="Destacar">📌</button><button data-act="fs" title="Tela cheia">⛶</button></div>`;
+        <div class="qbadge hidden"></div>
+        <div class="tools"><span class="volw hidden">🔉<input type="range" min="0" max="1" step="0.05"></span><button data-act="cinema" class="hidden" title="Modo cinema: a transmissão ocupa a janela toda (Esc sai)">🎬 Cinema</button><button data-act="pin" title="Destacar">📌</button><button data-act="fs" title="Tela cheia">⛶</button></div>`;
+      t.querySelector('[data-act="cinema"]').onclick = e => { e.stopPropagation(); setCinema(!document.body.classList.contains('cinema'), key); };
       t.querySelector('[data-act="pin"]').onclick = e => { e.stopPropagation(); focusKey = focusKey === key ? null : key; autoFocus = false; renderStage(); };
       t.querySelector('[data-act="fs"]').onclick = e => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(()=>{}); };
       t.ondblclick = () => { document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(()=>{}); };
@@ -1635,6 +1685,9 @@ registerProcessor('feeder', Feeder);`;
       t.querySelector('.label').innerHTML = (it.screen ? '🖥️ ' : '') + esc(it.name) + (it.mic === false ? ' 🔇' : '') + (it.status ? ` <span style="color:var(--dim)">${it.status}</span>` : '');
       if (it.speakKey) t.dataset.speak = it.speakKey; else delete t.dataset.speak;
       t.querySelector('[data-act="pin"]').textContent = focusKey === it.key ? '✕' : '📌';
+      t.classList.toggle('screen', !!it.screen);
+      t.querySelector('[data-act="cinema"]').classList.toggle('hidden', !it.screen);
+      t.querySelector('.qbadge').classList.toggle('hidden', !it.screen);
       const vw = t.querySelector('.volw');
       vw.classList.toggle('hidden', !it.peer);
       if (it.peer) {
@@ -1648,6 +1701,64 @@ registerProcessor('feeder', Feeder);`;
     document.querySelectorAll('#tiles video').forEach(v => { if (v.srcObject && v.paused) v.play().catch(()=>{}); });
     paintSpeaking();
   }
+
+  // ---------- modo cinema e qualidade real da transmissão ----------
+  function setCinema(on, key){
+    document.body.classList.toggle('cinema', on);
+    if (on && key) { focusKey = key; autoFocus = false; }
+    document.querySelectorAll('[data-act="cinema"]').forEach(b => b.textContent = on ? '✕ Sair do cinema' : '🎬 Cinema');
+    renderStage();
+  }
+  document.addEventListener('keydown', e => { if (e.code === 'Escape' && document.body.classList.contains('cinema') && !document.fullscreenElement) setCinema(false); });
+
+  // a cada 2 s lê o que está chegando de verdade (resolução, fps, banda) e mostra no vídeo da transmissão
+  const LIMIT_TXT = { bandwidth: 'internet de quem transmite no limite', cpu: 'processador de quem transmite no limite' };
+  const fmtRes = (w, h) => !w ? '' : (h >= 1000 ? '1080p' : h >= 700 ? '720p' : h + 'p');
+  async function qualityTick(){
+    if (!inVoice) return;
+    for (const p of voicePeers()) {
+      const tile = tileEls.get('scr:' + p.id);
+      const pc = p.call && p.call.peerConnection;
+      if (!tile || !pc || !p.rScreen) continue;
+      try {
+        const st = await pc.getStats(p.rScreen);
+        st.forEach(r => {
+          if (r.type !== 'inbound-rtp' || r.kind !== 'video') return;
+          const now = performance.now(), prev = p.qPrev;
+          const mbps = prev ? (r.bytesReceived - prev.bytes) * 8 / ((now - prev.t) * 1000) : 0;
+          p.qPrev = { bytes: r.bytesReceived, t: now };
+          const txt = `${fmtRes(r.frameWidth, r.frameHeight)} · ${Math.round(r.framesPerSecond || 0)} fps · ${mbps.toFixed(1).replace('.', ',')} Mbps`;
+          const lim = p.qLimit ? ' · ' + LIMIT_TXT[p.qLimit] : '';
+          const b = tile.querySelector('.qbadge'); b.textContent = txt + lim; b.classList.toggle('warn', !!lim);
+        });
+      } catch {}
+    }
+    // o que eu estou enviando (e se algo está limitando)
+    const mine = tileEls.get('scr:me');
+    if (mine && screenTrack) {
+      let w = 0, h = 0, fps = 0, lim = 'none', total = 0;
+      for (const p of voicePeers()) {
+        if (!p.screenSender) continue;
+        try {
+          const st = await p.screenSender.getStats();
+          st.forEach(r => {
+            if (r.type !== 'outbound-rtp') return;
+            const now = performance.now(), prev = p.qOut;
+            if (prev) total += (r.bytesSent - prev.bytes) * 8 / ((now - prev.t) * 1000);
+            p.qOut = { bytes: r.bytesSent, t: now };
+            if (r.frameHeight > h) { w = r.frameWidth; h = r.frameHeight; fps = r.framesPerSecond || 0; }
+            if (r.qualityLimitationReason && r.qualityLimitationReason !== 'none') lim = r.qualityLimitationReason;
+          });
+        } catch {}
+      }
+      const b = mine.querySelector('.qbadge');
+      b.textContent = h ? `Enviando ${fmtRes(w, h)} · ${Math.round(fps)} fps · ${total.toFixed(1).replace('.', ',')} Mbps` + (LIMIT_TXT[lim] ? ' · ' + (lim === 'cpu' ? 'seu processador no limite — tente 720p ou 30 fps' : 'sua internet no limite — tente 720p') : '') : 'Enviando…';
+      b.classList.toggle('warn', !!LIMIT_TXT[lim]);
+      if (lim !== lastLim) { lastLim = lim; broadcast({ t: 'qlimit', v: lim }); }
+    }
+  }
+  let lastLim = 'none';
+  setInterval(qualityTick, 2000);
 
   // ---------- painéis ----------
   function bindLabel(b){ return b ? (b.label || b.code || 'Mouse ' + b.mouse) : ''; }

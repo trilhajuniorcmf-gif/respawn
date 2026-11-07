@@ -1,7 +1,7 @@
 {
   "name": "respawn",
   "productName": "Respawn",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Voz, câmera e transmissão de tela com som para jogar com a galera",
   "main": "main.js",
   "author": "Fernando",
@@ -30,6 +30,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "overlay-preload.js",
       "app/**/*",
       "package.json",
       "!node_modules/uiohook-napi/{src,libuiohook,binding.gyp}",

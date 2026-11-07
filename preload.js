@@ -24,5 +24,8 @@ contextBridge.exposeInMainWorld('desk', {
   onWindowFocus: (cb) => { ipcRenderer.on('win-focus', (_e, v) => cb(!!v)); },
   setTrayState: (s) => ipcRenderer.send('tray-state', s),
   attention: () => ipcRenderer.send('attention'),
-  showWindow: () => ipcRenderer.send('show-window')
+  showWindow: () => ipcRenderer.send('show-window'),
+  setOverlay: (s) => ipcRenderer.send('overlay-state', s),
+  setOverlayAvatars: (a) => ipcRenderer.send('overlay-avatars', a),
+  onAppSettingsChanged: (cb) => { ipcRenderer.on('app-settings-changed', () => cb()); }
 });

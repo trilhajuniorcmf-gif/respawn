@@ -30,7 +30,8 @@ Os instaladores ficam em **Releases** (coluna da direita do repositório).
 1. Um de vocês clica em **Gerar**, copia o código da sala e manda para a galera. Todo mundo entra com o **mesmo código**.
 2. Clique em um canal de voz (**Squad 1**, **Squad 2** ou **Squad 3**) para entrar. Clique em outro para trocar — dá para dividir a galera em times.
 3. **📷** liga a câmera. **🖥️** abre a lista de janelas e telas: escolha a janela do jogo, a resolução (720p/1080p), a fluidez (30/60 fps) e se quer mandar o som.
-4. A transmissão de alguém aparece em destaque automaticamente. Use **📌** em qualquer vídeo para fixar o destaque, ou dê dois cliques para tela cheia.
+4. A transmissão de alguém aparece em destaque automaticamente. Clique em **🎬 Cinema** para a transmissão ocupar a janela toda (Esc sai), ou dê dois cliques para tela cheia. Use **📌** para fixar qualquer vídeo no destaque.
+   - O selo no canto da transmissão mostra a qualidade que está chegando de verdade (ex.: `1080p · 30 fps · 5,2 Mbps`) e avisa se a internet ou o processador de quem transmite está no limite.
 5. Passe o mouse sobre o vídeo de um amigo para ajustar **o volume dele**.
 6. **⤢** esconde o chat e deixa os vídeos grandes. O botão **GG** manda um GG no chat 😄
 7. **⚙️** (ao lado do seu nome) abre as configurações.

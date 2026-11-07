@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Respawn overlay</title>
+<style>
+  html,body{margin:0;background:transparent;overflow:hidden;user-select:none;cursor:default}
+  body{font:600 13px "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#f2f4f8}
+  #wrap{position:fixed;inset:6px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  body.b #wrap{justify-content:flex-end}
+  body.r #wrap{align-items:flex-end}
+  .ch{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#ff6a3d;background:rgba(8,10,15,.78);padding:3px 8px;margin-bottom:1px}
+  .u{display:flex;align-items:center;gap:8px;background:rgba(8,10,15,.62);padding:3px 11px 3px 3px;border-radius:20px;max-width:250px;opacity:.72;transition:opacity .15s,background .15s}
+  body.r .u{flex-direction:row-reverse;padding:3px 3px 3px 11px}
+  .u.sp{opacity:1;background:rgba(8,10,15,.82)}
+  .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#0b0d12;flex-shrink:0;background-size:cover;background-position:center;box-shadow:0 0 0 2px rgba(0,0,0,0);transition:box-shadow .1s}
+  .u.sp .av{box-shadow:0 0 0 2px #2ee59d}
+  .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
+  .i{font-size:12px}
+  .m{background:rgba(8,10,15,.82);border-left:3px solid #ff6a3d;padding:5px 9px;max-width:260px;font-weight:400;line-height:1.35;word-wrap:break-word;animation:in .2s ease-out;transition:opacity .6s}
+  body.r .m{border-left:0;border-right:3px solid #ff6a3d;text-align:right}
+  .m b{color:#ff6a3d;font-weight:700;margin-right:4px}
+  .m.out{opacity:0}
+  .gap{height:6px}
+  @keyframes in{from{opacity:0;transform:translateY(4px)}}
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script>
+(() => {
+  let state = { users: [], msgs: [] }, avatars = {};
+  const wrap = document.getElementById('wrap');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function render(){
+    const corner = state.corner || 'tl';
+    document.body.className = (corner[0] === 'b' ? 'b ' : '') + (corner[1] === 'r' ? 'r' : '');
+    wrap.textContent = '';
+    if (!state.show) return;
+    wrap.appendChild(el('div', 'ch', '🎮 ' + (state.channel || 'Respawn')));
+    for (const u of state.users || []) {
+      const row = el('div', 'u' + (u.sp ? ' sp' : ''));
+      const av = el('div', 'av', avatars[u.uid] ? '' : (String(u.name || '?').trim().charAt(0) || '?').toUpperCase());
+      av.style.backgroundColor = u.color || '#ff6a3d';
+      if (avatars[u.uid]) av.style.backgroundImage = `url("${avatars[u.uid]}")`;
+      row.appendChild(av);
+      row.appendChild(el('span', 'n', u.name + (u.me ? ' (você)' : '')));
+      const icons = (u.scr ? '🖥️' : '') + (u.deaf ? '🎧' : u.mic ? '' : '🔇');
+      if (icons) row.appendChild(el('span', 'i', icons));
+      wrap.appendChild(row);
+    }
+    const now = Date.now();
+    const msgs = (state.msgs || []).filter(m => now - m.t < 9000);
+    if (msgs.length) wrap.appendChild(el('div', 'gap'));
+    for (const m of msgs) {
+      const box = el('div', 'm' + (now - m.t > 8000 ? ' out' : ''));
+      box.appendChild(el('b', '', m.from || ''));
+      box.appendChild(document.createTextNode(m.text || ''));
+      wrap.appendChild(box);
+    }
+  }
+  window.ov.onUpdate(s => { state = s || {}; render(); });
+  window.ov.onAvatars(a => { avatars = a || {}; render(); });
+  setInterval(() => { if ((state.msgs || []).length) render(); }, 1000);
+})();
+</script>
+</body>
+</html>
