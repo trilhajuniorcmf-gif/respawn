@@ -1,5 +1,5 @@
 // Respawn — processo principal (Electron)
-const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences, shell, Menu, Tray, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences, shell, Menu, Tray, nativeImage, screen, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -22,6 +22,8 @@ if (process.env.RESPAWN_SELFTEST) {
     out.trayIcon = fs.existsSync(path.join(__dirname, 'app', 'assets', isMac ? 'trayTemplate.png' : 'tray.png')) ? 'ok' : 'faltando';
     out.overlay = fs.existsSync(path.join(__dirname, 'app', 'overlay.html')) && fs.existsSync(path.join(__dirname, 'overlay-preload.js')) ? 'ok' : 'faltando';
     out.audiocap = fs.existsSync(helperPath()) ? 'ok' : 'faltando';
+    out.noiseAI = ['rnnoise-worklet.js', 'rnnoise.wasm', 'rnnoise_simd.wasm'].every(f => fs.existsSync(path.join(__dirname, 'app', 'vendor', f))) ? 'ok' : 'faltando';
+    out.ui = ['core', 'net', 'voice', 'stream', 'chat', 'ui'].every(f => fs.existsSync(path.join(__dirname, 'app', 'js', f + '.js'))) ? 'ok' : 'faltando';
     try { fs.writeFileSync(process.env.RESPAWN_SELFTEST, JSON.stringify(out, null, 2)); } catch {}
     app.exit(0);
   });
@@ -348,6 +350,50 @@ ipcMain.handle('app-settings-set', (_e, patch) => {
 ipcMain.handle('hook-retry', () => { startHook(true); return publicSettings(); });
 ipcMain.handle('open-accessibility', () => {
   if (isMac) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
+});
+
+// ---------- tempo sem mexer no computador (status "Ausente" automático) ----------
+ipcMain.handle('idle-time', () => { try { return powerMonitor.getSystemIdleTime(); } catch { return 0; } });
+
+// ---------- arquivos que vêm junto com o app (supressão de ruído por IA) ----------
+const ASSETS = new Set(['rnnoise-worklet.js', 'rnnoise.wasm', 'rnnoise_simd.wasm']);
+ipcMain.handle('read-asset', (_e, name) => {
+  if (!ASSETS.has(name)) return null;
+  const buf = fs.readFileSync(path.join(__dirname, 'app', 'vendor', name));
+  return name.endsWith('.js') ? buf.toString('utf8') : buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+});
+
+// ---------- prévia de links (o app busca a página, como o Discord faz no servidor dele) ----------
+const previews = new Map();
+function decodeHtml(s){ return String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).trim(); }
+ipcMain.handle('link-preview', async (_e, url) => {
+  try {
+    const u = new URL(String(url));
+    if (!/^https?:$/.test(u.protocol)) return null;
+    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/.test(u.hostname)) return null;
+    if (previews.has(u.href)) return previews.get(u.href);
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 6000);
+    let out = null;
+    try {
+      const r = await fetch(u.href, { signal: ctl.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; RespawnBot/1.0; link preview)', 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8' } });
+      const type = r.headers.get('content-type') || '';
+      if (r.ok && type.includes('text/html') && r.body) {
+        const reader = r.body.getReader(); let html = '', total = 0;
+        while (total < 400000) { const { done, value } = await reader.read(); if (done) break; total += value.length; html += Buffer.from(value).toString('utf8'); if (/<\/head>/i.test(html)) break; }
+        try { reader.cancel(); } catch {}
+        const meta = (k) => { const m = new RegExp('<meta[^>]+(?:property|name)=["\']' + k + '["\'][^>]*>', 'i').exec(html); if (!m) return ''; const c = /content=["']([^"']*)["']/i.exec(m[0]); return c ? decodeHtml(c[1]) : ''; };
+        const title = meta('og:title') || meta('twitter:title') || decodeHtml((/<title[^>]*>([^<]*)<\/title>/i.exec(html) || [])[1]);
+        let image = meta('og:image') || meta('twitter:image');
+        if (image) { try { image = new URL(image, u.href).href; } catch { image = ''; } }
+        if (image && !/^https:/.test(image)) image = '';
+        out = { title: title.slice(0, 200), description: (meta('og:description') || meta('description')).slice(0, 300), image, site: (meta('og:site_name') || u.hostname).slice(0, 80) };
+        if (!out.title && !out.description) out = null;
+      }
+    } finally { clearTimeout(timer); }
+    previews.set(u.href, out);
+    if (previews.size > 300) previews.delete(previews.keys().next().value);
+    return out;
+  } catch { return null; }
 });
 
 // ---------- permissões ----------

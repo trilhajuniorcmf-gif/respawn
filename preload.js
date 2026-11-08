@@ -27,5 +27,9 @@ contextBridge.exposeInMainWorld('desk', {
   showWindow: () => ipcRenderer.send('show-window'),
   setOverlay: (s) => ipcRenderer.send('overlay-state', s),
   setOverlayAvatars: (a) => ipcRenderer.send('overlay-avatars', a),
-  onAppSettingsChanged: (cb) => { ipcRenderer.on('app-settings-changed', () => cb()); }
+  onAppSettingsChanged: (cb) => { ipcRenderer.on('app-settings-changed', () => cb()); },
+  // perfil e chat
+  idleTime: () => ipcRenderer.invoke('idle-time'),
+  readAsset: (name) => ipcRenderer.invoke('read-asset', name),
+  linkPreview: (url) => ipcRenderer.invoke('link-preview', url)
 });

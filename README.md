@@ -1,9 +1,9 @@
 # 🎮 Respawn
 
-Voz, câmera e transmissão de tela **com o som da janela** para jogar com a galera: até **6 pessoas por sala**.
+Voz, câmera, chat e transmissão de tela **com o som da janela** para jogar com a galera — no estilo do Discord: servidores, canais de texto e de voz, **até 15 pessoas por canal de voz** e 25 por servidor.
 
 - **Windows 11** e **macOS 13 (Ventura) ou mais novo**
-- A conexão é direta entre os computadores (WebRTC). O servidor público gratuito do PeerJS só é usado para a galera se encontrar.
+- A conexão é direta entre os computadores (WebRTC). Não existe servidor guardando mensagens: o servidor público gratuito do PeerJS só é usado para a galera se encontrar.
 
 ## Como instalar
 
@@ -24,34 +24,39 @@ Os instaladores ficam em **Releases** (coluna da direita do repositório).
 5. Para os atalhos funcionarem com o jogo em foco: Ajustes do Sistema → Privacidade e Segurança → **Acessibilidade** → ative **Respawn** (o app mostra um botão que abre essa tela).
 
 > **Atualizando de uma versão anterior?** Instale por cima. No Mac, rode de novo o comando do Terminal acima e, se os atalhos ou a transmissão pararem de funcionar, desative e ative o Respawn de novo nas telas de Acessibilidade e Gravação de Tela.
-> Todo mundo da sala deve usar a mesma versão: quem estiver na 1.0 aparece sempre no Squad 1.
+> **Todo mundo precisa estar na 2.0.** A sala que você já usava vira um servidor automaticamente, com o mesmo código.
 
 ## Como usar
-1. Um de vocês clica em **Gerar**, copia o código da sala e manda para a galera. Todo mundo entra com o **mesmo código**.
-2. Clique em um canal de voz (**Squad 1**, **Squad 2** ou **Squad 3**) para entrar. Clique em outro para trocar — dá para dividir a galera em times.
-3. **📷** liga a câmera. **🖥️** abre a lista de janelas e telas: escolha a janela do jogo, a resolução (720p/1080p), a fluidez (30/60 fps) e se quer mandar o som.
-4. A transmissão de alguém aparece em destaque automaticamente. Clique em **🎬 Cinema** para a transmissão ocupar a janela toda (Esc sai), ou dê dois cliques para tela cheia. Use **📌** para fixar qualquer vídeo no destaque.
-   - O selo no canto da transmissão mostra a qualidade que está chegando de verdade (ex.: `1080p · 30 fps · 5,2 Mbps`) e avisa se a internet ou o processador de quem transmite está no limite.
-5. Passe o mouse sobre o vídeo de um amigo para ajustar **o volume dele**.
-6. **⤢** esconde o chat e deixa os vídeos grandes. O botão **GG** manda um GG no chat 😄
-7. **⚙️** (ao lado do seu nome) abre as configurações.
+1. Na barra da esquerda, clique em **＋** para **criar um servidor** (nome e canais prontos) ou **entrar** com o código que um amigo mandou. Clique com o botão direito no ícone do servidor para copiar o convite, renomear, criar canais ou sair. O botão **👤 Convidar** no topo também copia o código.
+2. **Canais de texto (#):** chat com **responder**, **reações**, **editar** (↑ edita a última), **apagar**, **@menções** (com sugestões), emojis, formatação (`**negrito**`, `*itálico*`, `~~riscado~~`, `` `código` ``, `||spoiler||`), **imagens e arquivos de até 25 MB** (arrastar, colar ou 📎), prévias de links e aviso de "digitando…". Canais com mensagem nova ficam em branco e menções mostram um contador vermelho.
+3. **Canais de voz (🔊):** clique para entrar, até 15 pessoas (dá para mudar o limite na ⚙ do canal). Quem fala ganha o contorno colorido.
+4. **Volume de cada pessoa:** clique no nome de alguém (na lista de membros ou no canal de voz) para ajustar o **volume da voz de 0 a 200%**, **silenciar só para você** e ajustar o **volume da transmissão** separadamente. Os controles também aparecem ao passar o mouse sobre o vídeo.
+5. **Transmissão (Go Live):** **🖥️** escolhe a janela ou a tela, a resolução, a fluidez e o som. Os amigos veem uma prévia com **AO VIVO** e clicam em **▶ Assistir transmissão** — quem não assiste não gasta internet. Quem transmite vê quantos estão assistindo. O som da transmissão vai separado da sua voz, então cada um ajusta os dois do jeito que quiser.
+6. **🎬 Cinema** deixa a transmissão na janela toda (Esc sai); dois cliques põem em tela cheia; **📌** fixa um vídeo no destaque.
+7. **Perfil:** clique no seu nome embaixo à esquerda para escolher **status** (online, ausente, não perturbe), um **recado** ("farmando…") e, nas configurações, sua **foto** e cor. O app fica **ausente** sozinho quando você para de mexer no computador. No modo **não perturbe** os avisos ficam em silêncio.
+8. **Overlay no jogo:** quando o jogo está na frente, um painel pequeno mostra quem está na voz e quem está falando (e, se quiser, as mensagens novas). Liga e desliga em **⚙️ → App** ou pelo ícone perto do relógio.
 
 ## Configurações (⚙️)
-- **Voz e vídeo:** escolha microfone, saída de som e câmera; volume do microfone e da galera; **detecção de voz** (com sensibilidade automática ou manual e um medidor ao vivo) ou **apertar para falar**; supressão de ruído, cancelamento de eco e ganho automático; e **Testar microfone** para ouvir como você chega para a galera.
+- **Perfil:** nome, foto, cor e recado.
+- **Voz e vídeo:** microfone, saída de som e câmera; volume; **detecção de voz** (automática ou manual, com medidor) ou **apertar para falar**; **supressão de ruído por IA** (tira teclado, ventilador e barulho de fundo), padrão ou desligada; cancelamento de eco; e **Testar microfone**.
 - **Atalhos:** **apertar para falar**, **mutar** e **ensurdecer**, com qualquer tecla ou com os botões laterais do mouse. Funcionam **mesmo com o jogo em foco**.
-- **Sons e avisos:** sons quando alguém entra ou sai do seu canal, ao mutar e em mensagens; aviso do sistema para mensagens novas; menções ao seu nick ficam destacadas em amarelo.
-- **App:** ao fechar a janela, o Respawn continua rodando **perto do relógio** (a voz não cai). Pelo ícone dá para abrir, mutar, ensurdecer ou fechar de vez. Também dá para abrir o Respawn junto com o computador e entrar sozinho na última sala.
+- **Sons e avisos:** sons de entrar/sair, mutar, mensagens e "entrou ao vivo"; avisos do sistema.
+- **Aparência:** modo compacto, tamanho da letra, lista de membros e prévias de links.
+- **App:** ao fechar a janela, o Respawn continua rodando **perto do relógio** (a voz não cai); abrir junto com o computador; overlay no jogo.
 
 ### Bom saber
-- Quem cria a sala não é "dono": se a pessoa sair, a sala continua e outra pessoa assume sozinha.
-- Com mais gente, quem transmite envia uma cópia para cada amigo. Por isso a qualidade se ajusta sozinha para não travar a internet de quem transmite. Em internet fraca, prefira **720p**.
+- **Sem servidor central:** as mensagens ficam guardadas no computador de cada um e são trocadas entre quem está online. Quem entra depois recebe o histórico de quem estiver conectado; se ninguém que tem uma mensagem estiver online, ela chega quando essa pessoa voltar. Imagens e arquivos são baixados de quem os tem.
+- O app fica conectado a **um servidor por vez** (clicar em outro servidor troca a conexão).
+- Na voz, cada pessoa manda o próprio som direto para cada amigo. Com 15 pessoas isso dá uns 1–2 Mbps de envio — tranquilo para a maioria das internets, mas com muita gente prefira transmitir em **720p**.
+- Ninguém é "dono": se quem criou o servidor sair, ele continua funcionando.
+- Prévias de links funcionam no app (no navegador, só imagens).
+- Jogos em **tela cheia exclusiva** escondem o overlay; use **janela sem bordas** se quiser vê-lo.
 - Serviços com proteção contra cópia (Netflix, Prime Video…) podem aparecer com tela preta para quem assiste.
 - No Windows, se um jogo for aberto **como administrador**, os atalhos só funcionam dentro dele se o Respawn também for aberto como administrador (o Discord tem a mesma limitação).
-- Para trocar de sala, clique em **Sair** ao lado do código da sala.
 
 ## Para desenvolver
 ```
 npm install
 npm start
 ```
-Os componentes de som ficam em `native/win` (C++, WASAPI process loopback) e `native/mac` (Swift, ScreenCaptureKit). Eles são compilados pelo GitHub Actions. Cada atualização na `main` publica a versão do `package.json` em Releases.
+A supressão de ruído por IA usa o RNNoise (`app/vendor`, licença MIT). Os componentes de som ficam em `native/win` (C++, WASAPI process loopback) e `native/mac` (Swift, ScreenCaptureKit). Eles são compilados pelo GitHub Actions. Cada atualização na `main` publica a versão do `package.json` em Releases.

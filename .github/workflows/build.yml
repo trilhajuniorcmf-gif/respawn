@@ -49,7 +49,7 @@ jobs:
           if (!(Test-Path $out)) { throw "o app não respondeu ao autoteste" }
           $r = Get-Content $out -Raw | ConvertFrom-Json
           $r | Format-List
-          foreach ($k in 'hotkeys','peerjs','trayIcon','audiocap') { if ($r.$k -ne 'ok') { throw "autoteste falhou em ${k}: $($r.$k)" } }
+          foreach ($k in 'hotkeys','peerjs','trayIcon','audiocap','overlay','noiseAI','ui') { if ($r.$k -ne 'ok') { throw "autoteste falhou em ${k}: $($r.$k)" } }
           Write-Host "OK: autoteste do app passou"
       - name: Teste da captura de som (informativo; o servidor do GitHub pode não ter placa de som)
         continue-on-error: true
@@ -107,7 +107,7 @@ jobs:
           PID=$!; for i in $(seq 1 60); do [ -f selftest.json ] && break; sleep 1; done
           kill $PID 2>/dev/null || true
           cat selftest.json
-          node -e "const r=require('./selftest.json'); for (const k of ['hotkeys','peerjs','trayIcon','audiocap']) if (r[k] !== 'ok') { console.error('autoteste falhou em', k, r[k]); process.exit(1); } console.log('OK: autoteste do app passou')"
+          node -e "const r=require('./selftest.json'); for (const k of ['hotkeys','peerjs','trayIcon','audiocap','overlay','noiseAI','ui']) if (r[k] !== 'ok') { console.error('autoteste falhou em', k, r[k]); process.exit(1); } console.log('OK: autoteste do app passou')"
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p dmgroot
           cp -R "$APP" dmgroot/
