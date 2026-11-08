@@ -153,10 +153,19 @@
     </div>
     <div class="srcs" id="pSrcs"></div>
     <div class="popts">
-      <div><label>Resolução</label><div class="seg" id="pRes"><button data-v="720">720p</button><button data-v="1080">1080p</button></div></div>
+      <div><label>Otimizar para</label><div class="seg" id="pMode"><button data-v="motion" title="Prioriza a fluidez: o fps fica alto mesmo com muito movimento">🎮 Jogos e filmes</button><button data-v="balanced">⚖️ Equilíbrio</button><button data-v="detail" title="Prioriza a nitidez de letras pequenas; o fps cai quando a tela mexe muito">📝 Texto e código</button></div></div>
+      <div><label>Resolução</label><div class="seg" id="pRes"><button data-v="720">720p</button><button data-v="1080">1080p</button><button data-v="1440">1440p</button><button data-v="src" title="A resolução da tela ou janela, até 4K">Original</button></div></div>
       <div><label>Fluidez</label><div class="seg" id="pFps"><button data-v="30">30 fps</button><button data-v="60">60 fps</button></div></div>
       <label class="chk"><input type="checkbox" id="pSound" checked> Transmitir o som</label>
     </div>
+    <details class="padv"><summary>Avançado</summary>
+      <div class="popts">
+        <div><label>Codec</label><select id="pCodec"><option value="auto">Automático</option><option value="h264">H.264 · mais leve e fluido</option><option value="vp9">VP9 · mais nítido, mais pesado</option><option value="av1">AV1 · o mais eficiente, o mais pesado</option></select></div>
+        <div><label>Limite de envio</label><select id="pUp"><option value="0">Sem limite (automático)</option><option value="5">5 Mbps</option><option value="10">10 Mbps</option><option value="20">20 Mbps</option><option value="50">50 Mbps</option></select></div>
+      </div>
+      <div class="pnote">Se o jogo ou a voz ficarem com lag enquanto você transmite, escolha um limite um pouco abaixo da velocidade de envio da sua internet.</div>
+    </details>
+    <div class="pnote" id="pHint"></div>
     <div class="pnote" id="pNote"></div>
     <div class="pbtns"><button class="btn sec" id="pCancel">Cancelar</button><button class="btn cut" id="pGo">Transmitir</button></div>
   </div>

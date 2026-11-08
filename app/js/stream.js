@@ -11,11 +11,44 @@ let pickKind = 'window', pickSel = null, pickSources = [];
 function segInit(id, key){
   $(id).querySelectorAll('button').forEach(b => {
     b.classList.toggle('on', String(quality[key]) === b.dataset.v);
-    b.onclick = () => { quality[key] = key === 'fps' ? +b.dataset.v : b.dataset.v; store.set('rs-quality', quality); segInit(id, key); };
+    b.onclick = () => { setQuality(key, key === 'fps' ? +b.dataset.v : b.dataset.v); segInit(id, key); };
   });
 }
+// muda uma opção da transmissão; se já estiver ao vivo, aplica na hora
+function setQuality(key, v){
+  quality[key] = v;
+  if (key === 'codec' || key === 'mode') cpuFallback = false;
+  saveQuality(); pickerHint();
+  if (screenTrack) applyLiveQuality();
+}
+async function applyLiveQuality(){
+  if (!screenTrack) return;
+  try { screenTrack.contentHint = MODES[quality.mode].hint; } catch {}
+  const [w, h] = dims();
+  try { await screenTrack.applyConstraints({ width: { max: w }, height: { max: h }, frameRate: { max: quality.fps } }); } catch {}
+  applySendParams();
+}
+const mbps = v => (v / 1e6).toFixed(v < 1e7 ? 1 : 0).replace('.', ',');
+function codecLabel(){
+  const c = wantedCodec();
+  return CODEC_NAME[c] + (hwEnc.has(c) ? ' na placa de vídeo' : ' no processador');
+}
+function pickerHint(){
+  if (!$('pHint')) return;
+  const c = wantedCodec();
+  const need = (BITRATE[quality.res + '-' + quality.fps] || 8e6) * (c === 'H264' ? 1.25 : 1);
+  const per = quality.up ? Math.min(need, quality.up * 1e6 * 0.8) : need;
+  $('pHint').textContent = `Usa até ${mbps(per)} Mbps de envio por pessoa assistindo · ${codecLabel()}` +
+    (quality.mode === 'detail' && quality.fps === 60 ? ' · no modo Texto o fps cai quando a tela mexe muito' : '');
+  const auto = $('pCodec') && $('pCodec').querySelector('option[value="auto"]');
+  if (auto) { const q = quality.codec; quality.codec = 'auto'; auto.textContent = 'Automático (' + codecLabel() + ')'; quality.codec = q; }
+}
 async function openPicker(){
-  segInit('pRes', 'res'); segInit('pFps', 'fps');
+  await hwReady;
+  segInit('pMode', 'mode'); segInit('pRes', 'res'); segInit('pFps', 'fps');
+  $('pCodec').value = quality.codec; $('pCodec').onchange = () => setQuality('codec', $('pCodec').value);
+  $('pUp').value = String(quality.up); $('pUp').onchange = () => setQuality('up', +$('pUp').value);
+  pickerHint();
   $('pSound').checked = store.get('rs-sound', true);
   pickSel = null;
   $('picker').classList.remove('hide');
@@ -88,7 +121,7 @@ async function toggleScreen(){
   if (screenOn) return stopScreen();
   openPicker();
 }
-const dims = () => quality.res === '1080' ? [1920, 1080] : [1280, 720];
+const dims = () => RES[quality.res] || RES['1080'];
 
 async function startBrowserShare(withSound){
   if (!navigator.mediaDevices?.getDisplayMedia) return toast('Transmitir tela não funciona neste navegador');
@@ -124,7 +157,8 @@ async function startDesktopShare(src, withSound){
 function beginScreen(track, sourceId){
   if (screenTrack) stopScreen(true);
   screenTrack = track; screenOn = true; screenSourceId = sourceId;
-  try { screenTrack.contentHint = quality.fps >= 60 ? 'motion' : 'detail'; } catch {}
+  cpuFallback = false; cpuTicks = 0; watchQ.clear();
+  try { screenTrack.contentHint = MODES[quality.mode].hint; } catch {}
   screenTrack.onended = () => { if (screenTrack === track) stopScreen(); };
   watchers.clear();
   sfx('live');
@@ -140,7 +174,7 @@ function stopScreen(silent){
   screenTrack = null; screenOn = false; screenSourceId = null;
   t && t.stop();
   stopScreenAudio();
-  watchers.clear();
+  watchers.clear(); watchQ.clear();
   if (!silent) { applyTracks(); broadcastState(); }
 }
 
@@ -250,19 +284,45 @@ function stopScreenAudio(){
 
 // ---------- assistir (Go Live) ----------
 // quem assiste avisa quem transmite; só então a imagem e o som da transmissão passam a ser enviados
-function onWatch(p, on){
+function onWatch(p, on, q){
   if (!screenOn) return;
   const had = watchers.has(p.id);
   if (on) watchers.add(p.id); else watchers.delete(p.id);
-  if (had !== on) { applySendParams(); broadcastState(); }
+  const h = on && (q === 720 || q === 480) ? q : 0;
+  const hadQ = watchQ.get(p.id) || 0;
+  if (h) watchQ.set(p.id, h); else watchQ.delete(p.id);
+  if (had !== on) broadcastState();
+  if (had !== on || hadQ !== h) applySendParams();
 }
 function watchStream(p, on){
   p.watching = on;
-  sendTo(p, { t: 'watch', on });
+  sendTo(p, { t: 'watch', on, q: p.wq || 0 });
   applyVolume(p);
   if (on) { focusKey = 'scr:' + p.id; autoFocus = false; }
   else if (focusKey === 'scr:' + p.id) { focusKey = null; autoFocus = true; }
   renderStage(); renderChannels();
+}
+
+// quem assiste escolhe quanto quer receber (economia de internet)
+function setWatchQuality(p, q){ p.wq = q; if (p.watching) sendTo(p, { t: 'watch', on: true, q }); }
+function openViewerQuality(p, x, y){
+  const cur = p.wq || 0;
+  const it = (q, label, sub) => ({ label: (cur === q ? '✓ ' : '\u2003 ') + label, sub, act: () => setWatchQuality(p, q) });
+  openMenu(x, y, [it(0, 'Qualidade máxima', 'o que ' + (p.name || 'a pessoa') + ' estiver mandando'), it(720, 'Até 720p', 'gasta menos internet'), it(480, 'Até 480p', 'para internet fraca')], 230);
+}
+// quem transmite muda a qualidade sem parar a transmissão
+function openStreamQuality(x, y){
+  const ck = (k, v) => quality[k] === v ? '✓ ' : '\u2003 ';
+  openMenu(x, y, [
+    { label: ck('mode', 'motion') + '🎮 Jogos e filmes', sub: 'prioriza a fluidez', act: () => setQuality('mode', 'motion') },
+    { label: ck('mode', 'balanced') + '⚖️ Equilíbrio', act: () => setQuality('mode', 'balanced') },
+    { label: ck('mode', 'detail') + '📝 Texto e código', sub: 'prioriza a nitidez', act: () => setQuality('mode', 'detail') },
+    { sep: true },
+    ...['720', '1080', '1440', 'src'].map(r => ({ label: ck('res', r) + (r === 'src' ? 'Resolução original' : r + 'p'), act: () => setQuality('res', r) })),
+    { sep: true },
+    { label: ck('fps', 30) + '30 fps', act: () => setQuality('fps', 30) },
+    { label: ck('fps', 60) + '60 fps', act: () => setQuality('fps', 60) }
+  ], 220);
 }
 
 // prévia: uma miniatura a cada 8 s para quem ainda não está assistindo
@@ -295,8 +355,9 @@ function setCinema(on, key){
 document.addEventListener('keydown', e => { if (e.code === 'Escape' && document.body.classList.contains('cinema') && !document.fullscreenElement) setCinema(false); });
 
 const LIMIT_TXT = { bandwidth: 'internet de quem transmite no limite', cpu: 'processador de quem transmite no limite' };
-const fmtRes = (w, h) => !w ? '' : (h >= 1000 ? '1080p' : h >= 700 ? '720p' : h + 'p');
-let lastLim = 'none';
+const fmtRes = (w, h) => !w ? '' : (h >= 2000 ? '4K' : h >= 1400 ? '1440p' : h >= 1000 ? '1080p' : h >= 700 ? '720p' : h + 'p');
+const codecOf = (st, r) => { const c = r.codecId && st.get(r.codecId); return c ? CODEC_NAME[c.mimeType.split('/')[1].toUpperCase()] || '' : ''; };
+let lastLim = 'none', cpuTicks = 0;
 async function qualityTick(){
   if (!myVoice) return;
   for (const p of voicePeers()) {
@@ -311,15 +372,16 @@ async function qualityTick(){
         const mbps = prev ? (r.bytesReceived - prev.bytes) * 8 / ((now - prev.t) * 1000) : 0;
         p.qPrev = { bytes: r.bytesReceived, t: now };
         const lim = p.qLimit ? ' · ' + LIMIT_TXT[p.qLimit] : '';
+        const cd = codecOf(st, r);
         const b = tile.querySelector('.qbadge');
-        b.innerHTML = `<span class="live-tag">AO VIVO</span> ${fmtRes(r.frameWidth, r.frameHeight)} · ${Math.round(r.framesPerSecond || 0)} fps · ${mbps.toFixed(1).replace('.', ',')} Mbps${esc(lim)}`;
+        b.innerHTML = `<span class="live-tag">AO VIVO</span> ${fmtRes(r.frameWidth, r.frameHeight)} · ${Math.round(r.framesPerSecond || 0)} fps · ${mbps.toFixed(1).replace('.', ',')} Mbps${cd ? ' · ' + cd : ''}${p.wq ? ' · até ' + p.wq + 'p' : ''}${esc(lim)}`;
         b.classList.toggle('warn', !!lim);
       });
     } catch {}
   }
   const mine = tileEls.get('scr:me');
   if (mine && screenTrack) {
-    let w = 0, h = 0, fps = 0, lim = 'none', total = 0;
+    let w = 0, h = 0, fps = 0, lim = 'none', total = 0, cd = '', hw = null;
     for (const p of voicePeers()) {
       if (!p.senders.screen || !streamOnFor(p)) continue;
       try {
@@ -330,6 +392,8 @@ async function qualityTick(){
           if (prev) total += (r.bytesSent - prev.bytes) * 8 / ((now - prev.t) * 1000);
           p.qOut = { bytes: r.bytesSent, t: now };
           if (r.frameHeight > h) { w = r.frameWidth; h = r.frameHeight; fps = r.framesPerSecond || 0; }
+          if (!cd) cd = codecOf(st, r);
+          if (typeof r.powerEfficientEncoder === 'boolean') hw = hw || r.powerEfficientEncoder;
           if (r.qualityLimitationReason && r.qualityLimitationReason !== 'none') lim = r.qualityLimitationReason;
         });
       } catch {}
@@ -337,8 +401,15 @@ async function qualityTick(){
     const b = mine.querySelector('.qbadge');
     const n = watchers.size;
     const who = `👁 ${n} ${n === 1 ? 'assistindo' : 'assistindo'}`;
-    b.innerHTML = `<span class="live-tag">AO VIVO</span> ` + (h ? `${fmtRes(w, h)} · ${Math.round(fps)} fps · ${total.toFixed(1).replace('.', ',')} Mbps · ${who}` : who) +
+    const enc = cd ? ` · ${cd}${hw === true ? ' (placa de vídeo)' : hw === false ? ' (processador)' : ''}` : '';
+    b.innerHTML = `<span class="live-tag">AO VIVO</span> ` + (h ? `${fmtRes(w, h)} · ${Math.round(fps)} fps · ${total.toFixed(1).replace('.', ',')} Mbps${enc} · ${who}` : who) +
       (LIMIT_TXT[lim] ? ' · ' + (lim === 'cpu' ? 'seu processador no limite — tente 720p ou 30 fps' : 'sua internet no limite — tente 720p') : '');
+    // o processador não está dando conta do codec atual: troca para o H.264, que é bem mais leve
+    cpuTicks = lim === 'cpu' ? cpuTicks + 1 : 0;
+    if (cpuTicks >= 3 && quality.codec === 'auto' && !cpuFallback && wantedCodec() !== 'H264') {
+      cpuFallback = true; cpuTicks = 0; applySendParams();
+      toast('Seu processador estava no limite: mudei a transmissão para H.264 para manter a fluidez');
+    }
     b.classList.toggle('warn', !!LIMIT_TXT[lim]);
     if (lim !== lastLim) { lastLim = lim; broadcast({ t: 'qlimit', v: lim }); }
   }

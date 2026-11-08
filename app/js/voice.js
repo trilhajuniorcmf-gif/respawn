@@ -67,10 +67,10 @@ function tuneSdp(sdp){
       continue;
     }
     const fm = /^a=fmtp:(\d+) (.*)$/.exec(l);
-    if (fm && MAIN.includes(codec[fm[1]]) && !/x-google-start-bitrate/.test(fm[2])) { out.push(l + ';x-google-start-bitrate=2500'); continue; }
+    if (fm && MAIN.includes(codec[fm[1]]) && !/x-google-start-bitrate/.test(fm[2])) { out.push(l + ';x-google-start-bitrate=4000'); continue; }
     out.push(l);
     const rm = /^a=rtpmap:(\d+) ([^/]+)\//.exec(l);
-    if (rm && MAIN.includes(rm[2].toUpperCase()) && !hasFmtp[rm[1]]) out.push('a=fmtp:' + rm[1] + ' x-google-start-bitrate=2500');
+    if (rm && MAIN.includes(rm[2].toUpperCase()) && !hasFmtp[rm[1]]) out.push('a=fmtp:' + rm[1] + ' x-google-start-bitrate=4000');
   }
   return out.join('\r\n');
 }
@@ -368,16 +368,67 @@ document.addEventListener('click', () => {
 });
 
 // ---------- envio: banda e prioridade de cada faixa ----------
-const BITRATE = { '720-30': 3500000, '720-60': 5000000, '1080-30': 7000000, '1080-60': 10000000 };
-let quality = store.get('rs-quality', { res: '1080', fps: 30 });
+// ---------- transmissão: resolução, fluidez, codec e banda ----------
+const RES = { '720': [1280, 720], '1080': [1920, 1080], '1440': [2560, 1440], 'src': [3840, 2160] };
+// teto de banda (VP9/AV1). O H.264 precisa de ~25% a mais para a mesma nitidez.
+const BITRATE = { '720-30': 4e6, '720-60': 6e6, '1080-30': 8e6, '1080-60': 12e6, '1440-30': 12e6, '1440-60': 18e6, 'src-30': 20e6, 'src-60': 30e6 };
+// "motion" deixa o codificador priorizar quadros por segundo; "detail" prioriza a nitidez (e derruba o fps)
+const MODES = { motion: { hint: 'motion', pref: 'maintain-framerate' }, balanced: { hint: 'motion', pref: 'balanced' }, detail: { hint: 'detail', pref: 'maintain-resolution' } };
+const CODECS = ['auto', 'h264', 'vp9', 'av1'];
+let quality = Object.assign({ res: '1080', fps: 60, mode: 'motion', codec: 'auto', up: 0 }, store.get('rs-quality', {}));
+if (!RES[quality.res]) quality.res = '1080';
+if (![30, 60].includes(quality.fps)) quality.fps = 60;
+if (!MODES[quality.mode]) quality.mode = 'motion';
+if (!CODECS.includes(quality.codec)) quality.codec = 'auto';
+quality.up = Math.max(0, +quality.up || 0);
+const saveQuality = () => store.set('rs-quality', quality);
+// codificadores na placa de vídeo (bem mais leves que no processador)
+const hwEnc = new Set();
+const hwReady = (async () => {
+  if (!navigator.mediaCapabilities?.encodingInfo) return;
+  for (const c of ['H264', 'VP9', 'AV1']) {
+    try {
+      const r = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc', video: { contentType: 'video/' + c, width: 1920, height: 1080, framerate: 60, bitrate: 12e6 } });
+      if (r.supported && r.powerEfficient) hwEnc.add(c);
+    } catch {}
+  }
+})();
+let cpuFallback = false;   // o processador não deu conta: usa o codec mais leve
+function wantedCodec(){
+  if (quality.codec !== 'auto') return quality.codec.toUpperCase();
+  if (cpuFallback) return 'H264';
+  if (quality.mode === 'detail') return 'VP9';                       // texto fica mais nítido no VP9
+  if (quality.mode === 'balanced' && (hwEnc.has('VP9') || (quality.fps <= 30 && quality.res !== 'src' && quality.res !== '1440'))) return 'VP9';
+  return 'H264';                                                     // o mais rápido, com ou sem placa de vídeo
+}
+const CODEC_NAME = { H264: 'H.264', VP9: 'VP9', AV1: 'AV1', VP8: 'VP8' };
+function codecFor(prm, name){
+  const list = (prm.codecs || []).filter(c => c.mimeType.toUpperCase() === 'VIDEO/' + name);
+  if (name !== 'H264') return list[0] || null;
+  const pm1 = list.filter(c => /packetization-mode=1/.test(c.sdpFmtpLine || ''));
+  return pm1.find(c => /profile-level-id=42e0/i.test(c.sdpFmtpLine)) || pm1.find(c => /profile-level-id=4200/i.test(c.sdpFmtpLine)) || pm1[0] || null;
+}
+// teto de banda para cada pessoa assistindo
+function streamCap(p, w){
+  const codec = wantedCodec();
+  const mult = codec === 'H264' ? 1.25 : 1;
+  let cap = (BITRATE[quality.res + '-' + quality.fps] || 8e6) * mult, scale = 1;
+  const want = watchQ.get(p.id);                                     // quem assiste pediu menos qualidade
+  const srcH = (screenTrack && screenTrack.getSettings().height) || RES[quality.res][1];
+  if (want && srcH > want + 8) {
+    scale = srcH / want;
+    cap = Math.min(cap, want >= 720 ? BITRATE['720-' + quality.fps] * mult : 2.5e6 * mult);
+  }
+  if (quality.up) cap = Math.min(cap, quality.up * 1e6 * 0.8 / w);   // limite de envio que a pessoa escolheu
+  else if (w > 2) cap *= Math.max(0.5, 2 / w);
+  return { cap: Math.round(Math.max(cap, 300000)), scale, codec };
+}
+const watchQ = new Map();   // id de quem assiste → altura pedida (720/480)
 function setEnc(sender, fn){
   if (!sender) return;
-  try {
-    const prm = sender.getParameters();
-    if (!prm.encodings || !prm.encodings.length) return;
-    fn(prm.encodings[0], prm);
-    sender.setParameters(prm).catch(() => {});
-  } catch {}
+  // se o navegador recusar (ex.: troca de codec), tenta de novo sem trocar o codec
+  const run = opts => { const prm = sender.getParameters(); if (!prm.encodings || !prm.encodings.length) return null; fn(prm.encodings[0], prm, opts); return sender.setParameters(prm); };
+  try { const r = run({}); if (r) r.catch(() => { try { const r2 = run({ noCodec: true }); if (r2) r2.catch(() => {}); } catch {} }); } catch {}
 }
 // quem recebe a transmissão: só quem clicou em "Assistir" (versões antigas recebem sempre)
 const streamOnFor = p => screenOn && (p.pv < 3 || watchers.has(p.id));
@@ -385,7 +436,6 @@ function applySendParams(){
   const calls = [...peers.values()].filter(p => p.call);
   const n = calls.length;
   const w = Math.max(1, calls.filter(streamOnFor).length);
-  const factor = w <= 2 ? 1 : Math.max(0.5, 2 / w);
   for (const p of calls) {
     const s = p.senders;
     setEnc(s.au, e => { e.maxBitrate = n <= 6 ? 64000 : 40000; e.priority = 'high'; e.networkPriority = 'high'; });
@@ -397,12 +447,15 @@ function applySendParams(){
       e.priority = 'low'; e.networkPriority = 'low';
     });
     const on = streamOnFor(p);
-    setEnc(s.screen, (e, prm) => {
+    setEnc(s.screen, (e, prm, opts) => {
+      const { cap, scale, codec } = streamCap(p, w);
       e.active = on;
-      e.maxBitrate = Math.round((BITRATE[quality.res + '-' + quality.fps] || 7000000) * factor);
-      e.maxFramerate = quality.fps; e.scaleResolutionDownBy = 1;
+      e.maxBitrate = cap;
+      e.maxFramerate = quality.fps; e.scaleResolutionDownBy = scale;
       e.priority = 'high'; e.networkPriority = 'high';
-      prm.degradationPreference = 'maintain-resolution';
+      prm.degradationPreference = MODES[quality.mode].pref;
+      const c = opts.noCodec ? null : codecFor(prm, codec);
+      if (c && (!e.codec || e.codec.mimeType !== c.mimeType || (e.codec.sdpFmtpLine || '') !== (c.sdpFmtpLine || ''))) e.codec = c;
     });
     setEnc(s.sa, e => { e.active = on; e.maxBitrate = 160000; e.priority = 'high'; });
   }

@@ -303,7 +303,7 @@ function onData(p, d){
     case 'fq': onFileRequest(p, d); break;
     case 'fc': onFileChunk(p, d); break;
     case 'fn': onFileMissing(p, d); break;
-    case 'watch': onWatch(p, !!d.on); break;
+    case 'watch': onWatch(p, !!d.on, d.q | 0); break;
     case 'thumb': if (typeof d.img === 'string' && d.img.length < 120000 && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(d.img)) { p.thumb = d.img; renderStage(); } break;
     case 'qlimit': p.qLimit = ['bandwidth', 'cpu'].includes(d.v) ? d.v : null; break;
     case 'mids': {

@@ -219,10 +219,16 @@ function tileFor(key){
     t = document.createElement('div');
     t.className = 'tile';
     t.innerHTML = `<span class="av tile-av"></span><video autoplay playsinline muted></video><div class="label"></div><div class="qbadge hidden"></div><div class="watch hidden"></div>
-      <div class="tools"><span class="volw hidden" title="Volume">🔉<input type="range" min="0" max="2" step="0.05"><b class="vv"></b></span><button data-act="unwatch" class="hidden" title="Parar de assistir">⏹ Parar</button><button data-act="cinema" class="hidden" title="Modo cinema (Esc sai)">🎬 Cinema</button><button data-act="pin" title="Destacar">📌</button><button data-act="fs" title="Tela cheia">⛶</button></div>`;
+      <div class="tools"><span class="volw hidden" title="Volume">🔉<input type="range" min="0" max="2" step="0.05"><b class="vv"></b></span><button data-act="squal" class="hidden" title="Qualidade da transmissão">⚙ Qualidade</button><button data-act="unwatch" class="hidden" title="Parar de assistir">⏹ Parar</button><button data-act="cinema" class="hidden" title="Modo cinema (Esc sai)">🎬 Cinema</button><button data-act="pin" title="Destacar">📌</button><button data-act="fs" title="Tela cheia">⛶</button></div>`;
     t.querySelector('[data-act="cinema"]').onclick = e => { e.stopPropagation(); setCinema(!document.body.classList.contains('cinema'), key); };
     t.querySelector('[data-act="pin"]').onclick = e => { e.stopPropagation(); focusKey = focusKey === key ? null : key; autoFocus = false; renderStage(); };
     t.querySelector('[data-act="fs"]').onclick = e => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(() => {}); };
+    t.querySelector('[data-act="squal"]').onclick = e => {
+      e.stopPropagation();
+      const r = e.currentTarget.getBoundingClientRect();
+      if (key === 'scr:me') openStreamQuality(r.left, r.bottom + 4);
+      else { const p = peers.get(key.slice(4)); if (p) openViewerQuality(p, r.left, r.bottom + 4); }
+    };
     t.querySelector('[data-act="unwatch"]').onclick = e => { e.stopPropagation(); const p = peers.get(key.slice(4)); if (p) watchStream(p, false); };
     t.ondblclick = e => { if (e.target.closest('.tools,.watch')) return; document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(() => {}); };
     tileEls.set(key, t);
@@ -298,6 +304,7 @@ function renderStage(){
     t.querySelector('[data-act="pin"]').textContent = focusKey === it.key ? '✕' : '📌';
     t.querySelector('[data-act="cinema"]').classList.toggle('hidden', !it.screen || (!it.own && !it.watching));
     t.querySelector('[data-act="unwatch"]').classList.toggle('hidden', !(it.screen && !it.own && it.watching));
+    t.querySelector('[data-act="squal"]').classList.toggle('hidden', !(it.screen && (it.own || it.watching)));
     const qb = t.querySelector('.qbadge');
     qb.classList.toggle('hidden', !it.screen);
     if (it.screen && !it.own && !it.watching) qb.innerHTML = `<span class="live-tag">AO VIVO</span> 👁 ${it.peer.viewers || 0}`;

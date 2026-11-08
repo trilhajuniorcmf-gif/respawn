@@ -438,3 +438,9 @@ body.no-members .members{display:none}
   .sbody{padding:18px 16px}
   .msg{padding-right:16px}
 }
+/* transmissão: opções avançadas */
+.padv{margin-top:12px}
+.padv summary{cursor:pointer;font:600 12px var(--display);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;width:max-content}
+.padv summary:hover{color:var(--text)}
+.padv select{background:var(--bg0);border:1px solid var(--line);padding:7px 9px;color:var(--text);outline:0;min-width:230px}
+#pHint{color:var(--muted)}
