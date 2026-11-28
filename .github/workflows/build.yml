@@ -94,7 +94,9 @@ jobs:
           Start-Sleep 2
           $env:RESPAWN_UPDATE_TEST = "$PWD\upd.json"
           $env:RESPAWN_UPDATE_API = 'http://127.0.0.1:8765/latest.json'
-          (Invoke-WebRequest http://127.0.0.1:8765/latest.json -UseBasicParsing).StatusCode
+          $up = $false
+          for ($i = 0; $i -lt 30 -and -not $up; $i++) { try { $up = (Invoke-WebRequest http://127.0.0.1:8765/latest.json -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { Start-Sleep 1 } }
+          if (-not $up) { throw "o servidor de teste não subiu" }
           $env:ELECTRON_ENABLE_LOGGING = '1'
           $p = Start-Process -FilePath "dist\win-unpacked\Respawn.exe" -PassThru -RedirectStandardError app-err.txt -RedirectStandardOutput app-out.txt
           try { Wait-Process -Id $p.Id -Timeout 120 -ErrorAction Stop } catch { Write-Host "o app não fechou sozinho"; Get-Content upd.json -ErrorAction SilentlyContinue; Get-Process Respawn | Format-Table Id, CPU, WS, Responding; Stop-Process -Id $p.Id -Force; Start-Sleep 1; Get-Content app-err.txt -Tail 60; Get-Content app-out.txt -Tail 30; throw "o app não fechou para instalar" }
@@ -194,6 +196,7 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 --directory upd-srv >/dev/null 2>&1 & WEB=$!
           sleep 2
           ELECTRON_ENABLE_LOGGING=1 RESPAWN_UPDATE_TEST="$PWD/upd.json" RESPAWN_UPDATE_API=http://127.0.0.1:8765/latest.json "$APPS/Respawn.app/Contents/MacOS/Respawn" > app.log 2>&1 & PID=$!
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/latest.json >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:8765/latest.json >/dev/null && echo "servidor de teste ok"
           for i in $(seq 1 120); do kill -0 $PID 2>/dev/null || break; sleep 1; done
           if kill -0 $PID 2>/dev/null; then
