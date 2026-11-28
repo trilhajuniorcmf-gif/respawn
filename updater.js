@@ -149,6 +149,7 @@ async function install(beforeQuit){
     report('installing');
     beforeQuit();
     setTimeout(() => app.quit(), 300);
+    setTimeout(() => app.exit(0), 4000);   // se algo segurar o fechamento, o instalador não pode ficar esperando
   })().catch(e => { set({ status: 'error', error: e.message || String(e) }); report('error: ' + (e.message || e)); })
     .finally(() => { busy = null; });
   return busy.then(publicState);
@@ -163,7 +164,13 @@ let timer = null;
 function init(onChange){
   notify = onChange || notify;
   if (process.env.RESPAWN_UPDATE_TEST) {
-    check(true).then(st => { if (st.status !== 'available' || !st.auto) { report('not-available'); app.quit(); return; } install(() => {}); });
+    report('start');
+    check(true).then(st => {
+      report('checked');
+      if (st.status !== 'available' || !st.auto) { report('not-available'); app.quit(); return; }
+      report('downloading');
+      install(() => {});
+    }).catch(e => report('error: ' + (e.message || e)));
     return;
   }
   if (!app.isPackaged && !process.env.RESPAWN_UPDATE_FORCE) return;

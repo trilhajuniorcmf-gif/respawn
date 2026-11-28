@@ -64,8 +64,9 @@ jobs:
           Start-Sleep 2
           $env:RESPAWN_UPDATE_TEST = "$PWD\upd.json"
           $env:RESPAWN_UPDATE_API = 'http://127.0.0.1:8765/latest.json'
+          (Invoke-WebRequest http://127.0.0.1:8765/latest.json -UseBasicParsing).StatusCode
           $p = Start-Process -FilePath "dist\win-unpacked\Respawn.exe" -PassThru
-          Wait-Process -Id $p.Id -Timeout 180
+          try { Wait-Process -Id $p.Id -Timeout 180 -ErrorAction Stop } catch { Write-Host "o app não fechou sozinho"; Get-Content upd.json -ErrorAction SilentlyContinue; Stop-Process -Id $p.Id -Force; throw "o app não fechou para instalar" }
           Remove-Item Env:RESPAWN_UPDATE_TEST, Env:RESPAWN_UPDATE_API
           Get-Content upd.json
           $r = Get-Content upd.json -Raw | ConvertFrom-Json
@@ -157,7 +158,10 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 --directory upd-srv >/dev/null 2>&1 & WEB=$!
           sleep 2
           RESPAWN_UPDATE_TEST="$PWD/upd.json" RESPAWN_UPDATE_API=http://127.0.0.1:8765/latest.json "$APPS/Respawn.app/Contents/MacOS/Respawn" & PID=$!
+          curl -sf http://127.0.0.1:8765/latest.json >/dev/null && echo "servidor de teste ok"
           for i in $(seq 1 180); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then echo "o app não fechou sozinho"; cat upd.json 2>/dev/null; kill -9 $PID; exit 1; fi
+          echo "o app fechou depois de ${i}s"
           cat upd.json
           node -e "const r=require('./upd.json'); if (r.result !== 'installing') { console.error('a atualização não começou:', r.result, r.error); process.exit(1) }"
           ok=0

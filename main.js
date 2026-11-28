@@ -118,6 +118,9 @@ function showWindow() {
 
 async function start() {
   settings = loadSettings();
+  // a procura por atualização não depende de nada do resto (nem das permissões do Mac)
+  let lastUpd = '';
+  updater.init(st => { if (win && !win.isDestroyed()) win.webContents.send('update-state', st); if (st.status !== lastUpd) { lastUpd = st.status; updateTray(); } });
   if (!isMac) Menu.setApplicationMenu(null);
   const allowed = new Set(['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'display-capture', 'speaker-selection']);
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed.has(perm)));
@@ -139,8 +142,6 @@ async function start() {
   try { screen.on('display-metrics-changed', placeOverlay); screen.on('display-removed', placeOverlay); } catch {}
   if (hasBinds()) startHook(false);
   app.on('activate', () => showWindow());
-  let lastUpd = '';
-  updater.init(st => { if (win && !win.isDestroyed()) win.webContents.send('update-state', st); if (st.status !== lastUpd) { lastUpd = st.status; updateTray(); } });
 }
 
 app.on('window-all-closed', () => { if (!process.env.RESPAWN_SELFTEST) { stopAudio(); app.quit(); } });
