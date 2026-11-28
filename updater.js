@@ -22,7 +22,13 @@ let notify = () => {};
 function parseVer(v){ return String(v || '').replace(/^v/i, '').split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0); }
 function newer(a, b){ const x = parseVer(a), y = parseVer(b); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return false; }
 
-function set(patch){ state = Object.assign({}, state, patch); notify(publicState()); }
+const T0 = Date.now(), trace = [];
+function set(patch){
+  state = Object.assign({}, state, patch);
+  if (process.env.RESPAWN_UPDATE_TEST) { trace.push(((Date.now() - T0) / 1000).toFixed(1) + 's ' + state.status + (patch.progress != null ? ' ' + Math.round(patch.progress * 100) + '%' : '')); report(lastResult); }
+  notify(publicState());
+}
+let lastResult = '';
 function publicState(){
   return Object.assign({}, state, release ? { version: release.version, notes: release.notes, page: release.page, auto: !!release.asset && canAutoInstall().ok, why: canAutoInstall().why } : {});
 }
@@ -72,8 +78,11 @@ async function check(manual){
   return publicState();
 }
 
+function step(t){ if (process.env.RESPAWN_UPDATE_TEST) { trace.push(((Date.now() - T0) / 1000).toFixed(1) + 's ' + t); report(lastResult); } }
 async function download(asset, file){
+  step('fetch ' + asset.url);
   const r = await fetch(asset.url, { redirect: 'follow', headers: { 'user-agent': 'Respawn-updater' } });
+  step('resposta ' + r.status + ' ' + (r.headers.get('content-length') || '?'));
   if (!r.ok || !r.body) throw new Error('não consegui baixar (' + r.status + ')');
   const total = asset.size || +r.headers.get('content-length') || 0;
   const hash = crypto.createHash('sha256');
@@ -91,6 +100,7 @@ async function download(asset, file){
       if (now - last > 250) { last = now; set({ progress: total ? Math.min(0.999, got / total) : 0, got, total }); }
     }
   } finally { await new Promise(res => out.end(res)); }
+  step('baixou ' + got);
   if (total && got !== total) throw new Error('o download veio incompleto');
   if (asset.sha256 && hash.digest('hex') !== asset.sha256) throw new Error('o arquivo baixado não confere');
   set({ progress: 1, got, total });
@@ -104,10 +114,12 @@ async function install(beforeQuit){
   const can = canAutoInstall();
   if (!can.ok) { shell.openExternal(release.page); return publicState(); }
   busy = (async () => {
+    step('install');
     const dir = path.join(app.getPath('temp'), 'respawn-update');
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, release.asset.name);
+    step('pasta ' + dir);
     set({ status: 'downloading', progress: 0, error: '' });
     await download(release.asset, file);
     set({ status: 'installing' });
@@ -158,7 +170,8 @@ async function install(beforeQuit){
 // teste de ponta a ponta usado pelo GitHub: procura, baixa e instala sozinho e anota o resultado
 function report(result){
   const f = process.env.RESPAWN_UPDATE_TEST;
-  if (f) { try { fs.writeFileSync(f, JSON.stringify(Object.assign({ result }, publicState()), null, 2)); } catch {} }
+  lastResult = result;
+  if (f) { try { fs.writeFileSync(f, JSON.stringify(Object.assign({ result, trace }, publicState()), null, 2)); } catch {} }
 }
 let timer = null;
 function init(onChange){
