@@ -3,7 +3,7 @@
 //  - Windows: roda o instalador novo em modo silencioso e abre o app de novo
 //  - Mac: troca o Respawn.app pela versão nova (o .zip da release), tira a quarentena e abre de novo
 'use strict';
-const { app, shell } = require('electron');
+const { app, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -80,7 +80,7 @@ async function check(manual){
   return publicState();
 }
 
-function step(t){ if (process.env.RESPAWN_UPDATE_TEST) { trace.push(((Date.now() - T0) / 1000).toFixed(1) + 's ' + t); report(lastResult); } }
+function step(t){ if (process.env.RESPAWN_UPDATE_TEST) { const l = ((Date.now() - T0) / 1000).toFixed(1) + 's ' + t; trace.push(l); console.log('[upd] ' + l); report(lastResult); } }
 async function downloadOnce(asset, file){
   const ctl = new AbortController();
   let idle = null;
@@ -88,7 +88,8 @@ async function downloadOnce(asset, file){
   poke();
   try {
     step('fetch ' + asset.url);
-    const r = await fetch(asset.url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'Respawn-updater' } });
+    // rede do Chromium (fora do Node): o fetch do Node travava o app no Windows no fim de downloads grandes
+    const r = await net.fetch(asset.url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'Respawn-updater' }, bypassCustomProtocolHandlers: true });
     step('resposta ' + r.status + ' ' + (r.headers.get('content-length') || '?'));
     if (!r.ok || !r.body) throw new Error('não consegui baixar (' + r.status + ')');
     const total = asset.size || +r.headers.get('content-length') || 0;
