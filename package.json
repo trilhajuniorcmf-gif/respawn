@@ -1,7 +1,7 @@
 {
   "name": "respawn",
   "productName": "Respawn",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Voz, câmera e transmissão de tela com som para jogar com a galera",
   "main": "main.js",
   "author": "Fernando",
@@ -29,6 +29,7 @@
     },
     "files": [
       "main.js",
+      "updater.js",
       "preload.js",
       "overlay-preload.js",
       "app/**/*",

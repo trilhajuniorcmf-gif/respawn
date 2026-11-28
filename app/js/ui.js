@@ -867,6 +867,75 @@ if (isDesk) {
   }).catch(() => {});
 }
 
+// ======================= atualização pelo app =======================
+let upd = null, updHidden = '', updNotes = false;
+const WHY = {
+  dmg: 'Você abriu o Respawn direto do .dmg. Arraste ele para a pasta Aplicativos para atualizar pelo app.',
+  quarantine: 'O Mac ainda está segurando o Respawn em quarentena. Rode uma vez o comando do Terminal do README e da próxima vez ele atualiza sozinho.',
+  perm: 'Sem permissão para trocar o app na pasta onde ele está.',
+  bundle: 'Não achei onde o Respawn está instalado.'
+};
+function fmtMB(n){ return (n / 1048576).toFixed(n > 104857600 ? 0 : 1).replace('.', ',') + ' MB'; }
+function renderUpdate(){
+  const box = $('upd'), st = upd || {};
+  const has = st.version && ['available', 'downloading', 'installing', 'error'].includes(st.status) && !(st.status === 'error' && !st.page);
+  $('srvUpd').classList.toggle('hidden', !(st.version && st.status !== 'none'));
+  $('srvUpd').title = st.version ? 'Atualizar para a versão ' + st.version : '';
+  // configurações → App
+  $('sVer').textContent = 'Versão ' + (st.current || '—');
+  const n = $('sUpdNote');
+  if (st.status === 'checking') n.textContent = 'Procurando…';
+  else if (st.status === 'none') n.innerHTML = '<span class="ok">Você está na versão mais nova.</span>';
+  else if (st.status === 'available') n.textContent = 'A versão ' + st.version + ' está disponível.';
+  else if (st.status === 'downloading') n.textContent = 'Baixando a versão ' + st.version + '…';
+  else if (st.status === 'installing') n.textContent = 'Instalando… o Respawn vai abrir de novo sozinho.';
+  else if (st.status === 'error') n.textContent = 'Não deu para ' + (st.version ? 'atualizar' : 'procurar atualizações') + ': ' + (st.error || 'erro desconhecido') + '.';
+  $('sUpdCheck').disabled = ['checking', 'downloading', 'installing'].includes(st.status);
+
+  const busy = st.status === 'downloading' || st.status === 'installing';
+  if (!has || (!busy && st.status !== 'error' && updHidden === st.version)) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  let h = '';
+  if (st.status === 'available' || st.status === 'error') {
+    h = `<h4>${st.status === 'error' ? 'A atualização não deu certo' : 'Respawn <b>' + esc(st.version) + '</b> chegou'}</h4>`;
+    if (st.status === 'error') h += `<p>${esc(st.error || '')}. Dá para tentar de novo ou baixar pelo site.</p>`;
+    else if (st.auto) h += `<p>Leva menos de um minuto: o app baixa, instala e abre de novo sozinho.${myVoice ? ' <b>Você vai sair da voz por alguns segundos.</b>' : ''} <a data-u="notes">${updNotes ? 'Esconder' : 'Ver'} novidades</a></p>`;
+    else h += `<p>${esc(WHY[st.why] || 'Baixe a versão nova pelo site.')} <a data-u="notes">${updNotes ? 'Esconder' : 'Ver'} novidades</a></p>`;
+    if (updNotes && st.notes) h += `<div class="upd-notes">${esc(st.notes.replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, ''))}</div>`;
+    h += '<div class="upd-btns">';
+    if (st.auto) h += `<button class="btn go" data-u="go">${st.status === 'error' ? 'Tentar de novo' : 'Atualizar agora'}</button>`;
+    h += `<button class="btn sec" data-u="site">${st.auto ? 'Baixar pelo site' : 'Abrir a página de download'}</button><button class="btn sec" data-u="later">Depois</button></div>`;
+  } else if (st.status === 'downloading') {
+    const pct = Math.round((st.progress || 0) * 100);
+    h = `<h4>Baixando o Respawn <b>${esc(st.version)}</b>… ${pct}%</h4><p>${st.total ? fmtMB(st.got || 0) + ' de ' + fmtMB(st.total) : 'Pode continuar usando o app enquanto isso.'}</p><div class="upd-bar"><i style="width:${pct}%"></i></div>`;
+  } else {
+    h = `<h4>Instalando o Respawn <b>${esc(st.version)}</b>…</h4><p>O app vai fechar e abrir de novo sozinho em alguns segundos.${window.desk.platform === 'darwin' ? ' Se a transmissão ou os atalhos pararem, ative o Respawn de novo em Gravação de Tela e Acessibilidade.' : ''}</p><div class="upd-bar"><i style="width:100%"></i></div>`;
+  }
+  box.innerHTML = h;
+}
+function startUpdate(){
+  if (!upd || !upd.version) return;
+  updHidden = '';
+  if (!upd.auto) { window.desk.openRelease(); return; }
+  try { for (const p of peers.values()) if (p.conn && p.conn.open) p.conn.send({ t: 'bye' }); } catch {}
+  window.desk.installUpdate();
+}
+if (isDesk && window.desk.updateState) {
+  $('upd').onclick = e => {
+    const a = e.target.closest('[data-u]'); if (!a) return;
+    const u = a.dataset.u;
+    if (u === 'go') startUpdate();
+    else if (u === 'site') window.desk.openRelease();
+    else if (u === 'later') { updHidden = upd.version; renderUpdate(); }
+    else if (u === 'notes') { updNotes = !updNotes; renderUpdate(); }
+  };
+  $('srvUpd').onclick = () => { updHidden = ''; renderUpdate(); };
+  $('sUpdCheck').onclick = async () => { updHidden = ''; upd = await window.desk.checkUpdate(); renderUpdate(); };
+  window.desk.onUpdateState(st => { upd = st; renderUpdate(); });
+  window.desk.onTrayAction(a => { if (a === 'update') startUpdate(); });
+  window.desk.updateState().then(st => { upd = st; renderUpdate(); }).catch(() => {});
+} else { $('sVer').textContent = 'Versão do navegador'; $('sUpdCheck').classList.add('hidden'); }
+
 // diagnóstico (só ligado nos testes)
 if (store.get('rs-debug', false)) {
   window.__rs = () => ({ pttDown, gateOn, micOn, deaf, mode: cfg.mode, micLevel, thr: threshold(), hookOn, users: [...micUsers], voice: myVoice, unread: unreadAway, watchers: [...watchers], room, rnn: !!(mic && mic.rnn) });

@@ -444,3 +444,22 @@ body.no-members .members{display:none}
 .padv summary:hover{color:var(--text)}
 .padv select{background:var(--bg0);border:1px solid var(--line);padding:7px 9px;color:var(--text);outline:0;min-width:230px}
 #pHint{color:var(--muted)}
+
+/* atualização pelo app */
+.srv-upd{width:48px;height:48px;background:var(--bg3);color:var(--green);font:700 22px var(--display);display:grid;place-items:center;flex-shrink:0;margin-top:6px;animation:updPulse 2.4s ease-in-out infinite}
+.srv-upd:hover{background:var(--green);color:#06130d}
+@keyframes updPulse{50%{box-shadow:0 0 0 4px rgba(46,229,157,.18)}}
+.upd{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:90;width:min(440px,calc(100vw - 32px));background:var(--bg1);border:1px solid var(--line);border-left:3px solid var(--green);box-shadow:0 12px 40px rgba(0,0,0,.5);padding:14px 16px}
+.upd h4{font:700 16px var(--display);letter-spacing:.03em;margin-bottom:4px}
+.upd h4 b{color:var(--green)}
+.upd p{font-size:13px;color:var(--muted);line-height:1.5}
+.upd p a{color:var(--accent);cursor:pointer}
+.upd .upd-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.upd .btn{width:auto;padding:9px 16px;font-size:13px}
+.upd .btn.go{background:var(--green);color:#06130d}
+.upd .btn.go:hover{filter:brightness(1.08)}
+.upd-bar{height:6px;background:var(--bg4);margin-top:10px;overflow:hidden}
+.upd-bar i{display:block;height:100%;background:var(--green);transition:width .25s}
+.upd-notes{margin-top:8px;max-height:160px;overflow:auto;font-size:12.5px;color:var(--muted);white-space:pre-wrap;background:var(--bg2);padding:8px 10px}
+.upd-row{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:4px 0}
+.upd-row .btn{width:auto}

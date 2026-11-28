@@ -49,8 +49,37 @@ jobs:
           if (!(Test-Path $out)) { throw "o app não respondeu ao autoteste" }
           $r = Get-Content $out -Raw | ConvertFrom-Json
           $r | Format-List
-          foreach ($k in 'hotkeys','peerjs','trayIcon','audiocap','overlay','noiseAI','ui') { if ($r.$k -ne 'ok') { throw "autoteste falhou em ${k}: $($r.$k)" } }
+          foreach ($k in 'hotkeys','peerjs','trayIcon','audiocap','overlay','noiseAI','ui','updater') { if ($r.$k -ne 'ok') { throw "autoteste falhou em ${k}: $($r.$k)" } }
           Write-Host "OK: autoteste do app passou"
+      - name: Teste da atualização pelo app (baixa, instala em silêncio e abre de novo)
+        shell: pwsh
+        run: |
+          $inst = Get-ChildItem dist\Respawn-Windows-*.exe | Select-Object -First 1
+          $sha = (Get-FileHash $inst.FullName -Algorithm SHA256).Hash.ToLower()
+          $srv = New-Item -ItemType Directory -Force upd-srv
+          Copy-Item $inst.FullName "$srv\Respawn-Windows-99.0.0.exe"
+          @{ tag_name = 'v99.0.0'; draft = $false; prerelease = $false; html_url = 'https://example.invalid'; body = 'teste'
+             assets = @(@{ name = 'Respawn-Windows-99.0.0.exe'; browser_download_url = 'http://127.0.0.1:8765/Respawn-Windows-99.0.0.exe'; size = $inst.Length; digest = "sha256:$sha" }) } | ConvertTo-Json -Depth 5 | Set-Content "$srv\latest.json"
+          $web = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',$srv.FullName -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $env:RESPAWN_UPDATE_TEST = "$PWD\upd.json"
+          $env:RESPAWN_UPDATE_API = 'http://127.0.0.1:8765/latest.json'
+          $p = Start-Process -FilePath "dist\win-unpacked\Respawn.exe" -PassThru
+          Wait-Process -Id $p.Id -Timeout 180
+          Remove-Item Env:RESPAWN_UPDATE_TEST, Env:RESPAWN_UPDATE_API
+          Get-Content upd.json
+          $r = Get-Content upd.json -Raw | ConvertFrom-Json
+          if ($r.result -ne 'installing') { throw "a atualização não começou: $($r.result) $($r.error)" }
+          $exe = $null
+          for ($i = 0; $i -lt 120; $i++) {
+            $run = Get-Process Respawn -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:LOCALAPPDATA\Programs\*" } | Select-Object -First 1
+            if ($run) { $exe = $run.Path; break }
+            Start-Sleep 1
+          }
+          Stop-Process -Id $web.Id -Force
+          if (!$exe) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue; throw "o Respawn não abriu de novo depois de instalar" }
+          Write-Host "OK: instalou em silêncio e abriu de novo: $exe"
+          Get-Process Respawn -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Teste da captura de som (informativo; o servidor do GitHub pode não ter placa de som)
         continue-on-error: true
         shell: pwsh
@@ -107,16 +136,49 @@ jobs:
           PID=$!; for i in $(seq 1 60); do [ -f selftest.json ] && break; sleep 1; done
           kill $PID 2>/dev/null || true
           cat selftest.json
-          node -e "const r=require('./selftest.json'); for (const k of ['hotkeys','peerjs','trayIcon','audiocap','overlay','noiseAI','ui']) if (r[k] !== 'ok') { console.error('autoteste falhou em', k, r[k]); process.exit(1); } console.log('OK: autoteste do app passou')"
+          node -e "const r=require('./selftest.json'); for (const k of ['hotkeys','peerjs','trayIcon','audiocap','overlay','noiseAI','ui','updater']) if (r[k] !== 'ok') { console.error('autoteste falhou em', k, r[k]); process.exit(1); } console.log('OK: autoteste do app passou')"
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p dmgroot
           cp -R "$APP" dmgroot/
           ln -s /Applications dmgroot/Applications
           hdiutil create -volname "Respawn" -srcfolder dmgroot -ov -format UDZO "dist/Respawn-Mac-$VERSION.dmg"
+          # .zip usado pela atualização dentro do app
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/Respawn-Mac-$VERSION.zip"
+      - name: Teste da atualização pelo app (baixa, troca o app e abre de novo)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          ZIP="dist/Respawn-Mac-$VERSION.zip"
+          APPS="$RUNNER_TEMP/Apps"; mkdir -p "$APPS"
+          ditto "$(ls -d dist/mac-universal/*.app | head -1)" "$APPS/Respawn.app"
+          touch "$APPS/Respawn.app/Contents/versao-antiga"
+          mkdir -p upd-srv; cp "$ZIP" upd-srv/Respawn-Mac-99.0.0.zip
+          SIZE=$(stat -f%z "$ZIP"); SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
+          printf '{"tag_name":"v99.0.0","draft":false,"prerelease":false,"html_url":"https://example.invalid","body":"teste","assets":[{"name":"Respawn-Mac-99.0.0.zip","browser_download_url":"http://127.0.0.1:8765/Respawn-Mac-99.0.0.zip","size":%s,"digest":"sha256:%s"}]}' "$SIZE" "$SHA" > upd-srv/latest.json
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory upd-srv >/dev/null 2>&1 & WEB=$!
+          sleep 2
+          RESPAWN_UPDATE_TEST="$PWD/upd.json" RESPAWN_UPDATE_API=http://127.0.0.1:8765/latest.json "$APPS/Respawn.app/Contents/MacOS/Respawn" & PID=$!
+          for i in $(seq 1 180); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          cat upd.json
+          node -e "const r=require('./upd.json'); if (r.result !== 'installing') { console.error('a atualização não começou:', r.result, r.error); process.exit(1) }"
+          ok=0
+          for i in $(seq 1 90); do
+            if [ ! -e "$APPS/Respawn.app/Contents/versao-antiga" ] && [ -x "$APPS/Respawn.app/Contents/MacOS/Respawn" ] && pgrep -f "$APPS/Respawn.app/Contents/MacOS/Respawn" >/dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          kill $WEB 2>/dev/null || true
+          ls -la "$APPS"
+          [ "$ok" = 1 ] || { echo "o app não foi trocado ou não abriu de novo"; exit 1; }
+          codesign --verify --deep --strict "$APPS/Respawn.app"
+          if xattr "$APPS/Respawn.app" | grep -q quarantine; then echo "ficou com quarentena"; exit 1; fi
+          [ ! -e "$APPS/Respawn.app.old" ] || { echo "sobrou a versão antiga"; exit 1; }
+          echo "OK: trocou o app, sem quarentena, e abriu de novo"
+          pkill -f "$APPS/Respawn.app/Contents/MacOS/Respawn" || true
       - uses: actions/upload-artifact@v4
         with:
           name: mac
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/*.zip
           if-no-files-found: error
 
   release:
@@ -144,4 +206,6 @@ jobs:
           body: |
             **Windows:** baixe o `.exe` e abra. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
 
-            **Mac:** baixe o `.dmg`, abra e arraste o Respawn para Aplicativos. Na primeira vez, veja o passo a passo no README.
+            **Mac:** baixe o `.dmg`, abra e arraste o Respawn para Aplicativos. Na primeira vez, veja o passo a passo no README. (O `.zip` é usado pela atualização dentro do app.)
+
+            **Já tem o Respawn 2.2 ou mais novo?** Não precisa baixar nada: o app avisa e atualiza com um clique.

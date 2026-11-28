@@ -23,8 +23,12 @@ Os instaladores ficam em **Releases** (coluna da direita do repositório).
 4. Para transmitir tela e som: Ajustes do Sistema → Privacidade e Segurança → **Gravação de Tela e Áudio do Sistema** → ative **Respawn** e abra o app de novo.
 5. Para os atalhos funcionarem com o jogo em foco: Ajustes do Sistema → Privacidade e Segurança → **Acessibilidade** → ative **Respawn** (o app mostra um botão que abre essa tela).
 
-> **Atualizando de uma versão anterior?** Instale por cima. No Mac, rode de novo o comando do Terminal acima e, se os atalhos ou a transmissão pararem de funcionar, desative e ative o Respawn de novo nas telas de Acessibilidade e Gravação de Tela.
-> **Todo mundo precisa estar na 2.0.** A sala que você já usava vira um servidor automaticamente, com o mesmo código.
+### Atualizações
+A partir da **2.2**, o Respawn atualiza sozinho: quando sai uma versão nova, aparece um aviso no app (e um **⬇** verde na barra da esquerda). É só clicar em **Atualizar agora**: ele baixa, instala e abre de novo em menos de um minuto. Também dá para procurar em **⚙️ → App → Procurar atualizações**.
+
+- **Vindo da 2.1 ou antes:** baixe a 2.2 em Releases uma última vez e instale por cima. Depois disso não precisa mais.
+- **No Mac**, para atualizar pelo app o Respawn precisa estar na pasta **Aplicativos**, e o comando do Terminal acima precisa ter sido rodado uma vez. Depois de cada atualização, se a transmissão ou os atalhos pararem, desative e ative o Respawn de novo em **Gravação de Tela e Áudio do Sistema** e **Acessibilidade** (o Mac pede isso porque o app não tem certificado pago da Apple).
+- Só dá para ter **um Respawn aberto por vez**. Se você abrir de novo, ele avisa e traz a janela que já estava aberta.
 
 ## Como usar
 1. Na barra da esquerda, clique em **＋** para **criar um servidor** (nome e canais prontos) ou **entrar** com o código que um amigo mandou. Clique com o botão direito no ícone do servidor para copiar o convite, renomear, criar canais ou sair. O botão **👤 Convidar** no topo também copia o código.

@@ -18,6 +18,7 @@
     <div class="rail-sep"></div>
     <div class="srv-list" id="srvList"></div>
     <button class="srv-add cut" id="srvAdd" title="Criar ou entrar em um servidor">＋</button>
+    <button class="srv-upd cut hidden" id="srvUpd" title="Versão nova do Respawn">⬇</button>
   </nav>
 
   <!-- canais -->
@@ -278,6 +279,9 @@
         <label class="chk"><input type="checkbox" id="sLogin"> Abrir o Respawn quando o computador ligar</label>
         <label class="chk"><input type="checkbox" id="sAutoJoin"> Entrar no último servidor ao abrir</label>
         <label class="chk"><input type="checkbox" id="sIdle"> Ficar como Ausente depois de 10 minutos sem mexer no computador</label>
+        <h3>Atualizações</h3>
+        <div class="upd-row"><span id="sVer">Versão —</span><button class="btn sec" id="sUpdCheck">Procurar atualizações</button></div>
+        <div class="note" id="sUpdNote">O Respawn procura versões novas sozinho quando abre. Quando tiver uma, aparece o aviso para atualizar com um clique.</div>
         <h3>Overlay no jogo</h3>
         <label class="chk"><input type="checkbox" id="sOv"> Mostrar quem está na voz (e quem está falando) por cima do jogo</label>
         <div class="field" style="margin-top:8px"><label>Canto da tela</label><div class="seg" id="sOvCorner"><button data-v="tl">↖ Em cima à esquerda</button><button data-v="tr">↗ Em cima à direita</button><button data-v="bl">↙ Embaixo à esquerda</button><button data-v="br">↘ Embaixo à direita</button></div></div>
@@ -292,6 +296,7 @@
 <div class="menu hidden" id="menu"></div>
 <div class="emoji-pop hidden" id="emojiPop"></div>
 <div class="toast" id="toast"></div>
+<div class="upd hidden" id="upd"></div>
 
 <script src="js/core.js"></script>
 <script src="js/net.js"></script>

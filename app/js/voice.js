@@ -132,7 +132,11 @@ async function attachMic(stream){
   if (cfg.noise === 'ai' && !rnnFailed) {
     try {
       await loadRnnoise();
-      rnn = new AudioWorkletNode(actx, '@sapphi-red/web-noise-suppressor/rnnoise', { processorOptions: { maxChannels: 1, wasmBinary: rnnBin.slice(0) } });
+      // a IA limpa um canal só: entrada e saída em mono, senão o canal da direita sai mudo
+      // (o microfone chega em estéreo no navegador) e a galera ouve você só de um lado do fone
+      rnn = new AudioWorkletNode(actx, '@sapphi-red/web-noise-suppressor/rnnoise', {
+        channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers', outputChannelCount: [1],
+        processorOptions: { maxChannels: 1, wasmBinary: rnnBin.slice(0) } });
       src.connect(rnn); head = rnn;
     } catch (e) { rnnFailed = true; toast('A supressão de ruído por IA não abriu aqui — usando a padrão'); }
   }
@@ -348,6 +352,9 @@ function setRemoteAudio(p, k, track){
   el.play().catch(() => {});
   const src = actx.createMediaStreamSource(el.srcObject);
   const gain = actx.createGain();
+  // voz é mono: pega o primeiro canal e toca igual nos dois lados do fone
+  // (quem está na 2.1 ou antes com a supressão por IA manda a voz só no canal da esquerda)
+  if (k === 'v') { gain.channelCount = 1; gain.channelCountMode = 'explicit'; gain.channelInterpretation = 'discrete'; }
   src.connect(gain); gain.connect(outGain);
   let an = null;
   if (k === 'v') { an = actx.createAnalyser(); an.fftSize = 512; src.connect(an); }

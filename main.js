@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, desktopCapturer, session, systemPreferences
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const updater = require('./updater');
 
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
@@ -23,15 +24,26 @@ if (process.env.RESPAWN_SELFTEST) {
     out.overlay = fs.existsSync(path.join(__dirname, 'app', 'overlay.html')) && fs.existsSync(path.join(__dirname, 'overlay-preload.js')) ? 'ok' : 'faltando';
     out.audiocap = fs.existsSync(helperPath()) ? 'ok' : 'faltando';
     out.noiseAI = ['rnnoise-worklet.js', 'rnnoise.wasm', 'rnnoise_simd.wasm'].every(f => fs.existsSync(path.join(__dirname, 'app', 'vendor', f))) ? 'ok' : 'faltando';
+    out.updater = typeof updater.check === 'function' && updater.newer('2.10.0', '2.9.1') && !updater.newer('2.1.0', '2.1.0') ? 'ok' : 'erro';
     out.ui = ['core', 'net', 'voice', 'stream', 'chat', 'ui'].every(f => fs.existsSync(path.join(__dirname, 'app', 'js', f + '.js'))) ? 'ok' : 'faltando';
     try { fs.writeFileSync(process.env.RESPAWN_SELFTEST, JSON.stringify(out, null, 2)); } catch {}
     app.exit(0);
   });
 } else {
-  // só uma janela do app por vez (duas abertas brigariam pela mesma sala)
-  if (!app.requestSingleInstanceLock()) { app.quit(); }
-  app.on('second-instance', () => showWindow());
-  app.whenReady().then(start);
+  // só um Respawn aberto por vez (dois brigariam pelo mesmo microfone e pela mesma conta)
+  if (!app.requestSingleInstanceLock()) {
+    app.exit(0);   // o que já está aberto vem para a frente e avisa
+  } else {
+    app.on('second-instance', () => {
+      showWindow();
+      if (win && !win.isDestroyed()) {
+        const { dialog } = require('electron');
+        const show = () => dialog.showMessageBox(win, { type: 'info', title: 'Respawn', message: 'O Respawn já está aberto', detail: 'Só dá para usar um Respawn por vez neste computador. Trouxemos a janela que já estava aberta para a frente.', buttons: ['OK'], noLink: true }).catch(() => {});
+        if (win.webContents.isLoading()) win.webContents.once('did-finish-load', show); else show();
+      }
+    });
+    app.whenReady().then(start);
+  }
 }
 
 // ---------- configurações guardadas pelo app ----------
@@ -127,6 +139,8 @@ async function start() {
   try { screen.on('display-metrics-changed', placeOverlay); screen.on('display-removed', placeOverlay); } catch {}
   if (hasBinds()) startHook(false);
   app.on('activate', () => showWindow());
+  let lastUpd = '';
+  updater.init(st => { if (win && !win.isDestroyed()) win.webContents.send('update-state', st); if (st.status !== lastUpd) { lastUpd = st.status; updateTray(); } });
 }
 
 app.on('window-all-closed', () => { if (!process.env.RESPAWN_SELFTEST) { stopAudio(); app.quit(); } });
@@ -165,6 +179,7 @@ function updateTray() {
     { label: 'Mutar microfone', type: 'checkbox', checked: !!trayState.muted, click: () => sendUI('tray-action', 'mute') },
     { label: 'Ensurdecer', type: 'checkbox', checked: !!trayState.deaf, click: () => sendUI('tray-action', 'deafen') },
     { label: 'Sair da voz', enabled: !!trayState.voice, click: () => sendUI('tray-action', 'leave') },
+    ...(updater.state().status === 'available' ? [{ type: 'separator' }, { label: 'Atualizar para a versão ' + updater.state().version, click: () => { showWindow(); sendUI('tray-action', 'update'); } }] : []),
     { label: 'Overlay no jogo', type: 'checkbox', checked: !!settings.overlay.enabled, click: (it) => { settings.overlay.enabled = it.checked; saveSettings(); updateOverlay(); sendUI('app-settings-changed'); } },
     { type: 'separator' },
     { label: 'Fechar o Respawn', click: () => { quitting = true; app.quit(); } }
@@ -347,6 +362,11 @@ ipcMain.handle('app-settings-set', (_e, patch) => {
   saveSettings();
   return publicSettings();
 });
+// ---------- atualização pelo app ----------
+ipcMain.handle('update-state', () => updater.state());
+ipcMain.handle('update-check', () => updater.check(true));
+ipcMain.handle('update-install', () => updater.install(() => { quitting = true; stopAudio(); stopHook(); }));
+ipcMain.handle('open-release', () => { const st = updater.state(); shell.openExternal(st.page || 'https://github.com/trilhajuniorcmf-gif/respawn/releases/latest'); });
 ipcMain.handle('hook-retry', () => { startHook(true); return publicSettings(); });
 ipcMain.handle('open-accessibility', () => {
   if (isMac) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');

@@ -31,5 +31,11 @@ contextBridge.exposeInMainWorld('desk', {
   // perfil e chat
   idleTime: () => ipcRenderer.invoke('idle-time'),
   readAsset: (name) => ipcRenderer.invoke('read-asset', name),
-  linkPreview: (url) => ipcRenderer.invoke('link-preview', url)
+  linkPreview: (url) => ipcRenderer.invoke('link-preview', url),
+  // atualização pelo app
+  updateState: () => ipcRenderer.invoke('update-state'),
+  checkUpdate: () => ipcRenderer.invoke('update-check'),
+  installUpdate: () => ipcRenderer.invoke('update-install'),
+  openRelease: () => ipcRenderer.invoke('open-release'),
+  onUpdateState: (cb) => { ipcRenderer.on('update-state', (_e, s) => cb(s)); }
 });
