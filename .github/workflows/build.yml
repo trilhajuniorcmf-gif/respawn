@@ -95,8 +95,10 @@ jobs:
           $env:RESPAWN_UPDATE_TEST = "$PWD\upd.json"
           $env:RESPAWN_UPDATE_API = 'http://127.0.0.1:8765/latest.json'
           (Invoke-WebRequest http://127.0.0.1:8765/latest.json -UseBasicParsing).StatusCode
-          $p = Start-Process -FilePath "dist\win-unpacked\Respawn.exe" -PassThru
-          try { Wait-Process -Id $p.Id -Timeout 180 -ErrorAction Stop } catch { Write-Host "o app não fechou sozinho"; Get-Content upd.json -ErrorAction SilentlyContinue; Stop-Process -Id $p.Id -Force; throw "o app não fechou para instalar" }
+          $env:ELECTRON_ENABLE_LOGGING = '1'
+          $p = Start-Process -FilePath "dist\win-unpacked\Respawn.exe" -PassThru -RedirectStandardError app-err.txt -RedirectStandardOutput app-out.txt
+          try { Wait-Process -Id $p.Id -Timeout 120 -ErrorAction Stop } catch { Write-Host "o app não fechou sozinho"; Get-Content upd.json -ErrorAction SilentlyContinue; Get-Process Respawn | Format-Table Id, CPU, WS, Responding; Stop-Process -Id $p.Id -Force; Start-Sleep 1; Get-Content app-err.txt -Tail 60; Get-Content app-out.txt -Tail 30; throw "o app não fechou para instalar" }
+          Remove-Item Env:ELECTRON_ENABLE_LOGGING
           Remove-Item Env:RESPAWN_UPDATE_TEST, Env:RESPAWN_UPDATE_API
           Get-Content upd.json
           $r = Get-Content upd.json -Raw | ConvertFrom-Json
@@ -191,10 +193,15 @@ jobs:
           printf '{"tag_name":"v99.0.0","draft":false,"prerelease":false,"html_url":"https://example.invalid","body":"teste","assets":[{"name":"Respawn-Mac-99.0.0.zip","browser_download_url":"http://127.0.0.1:8765/Respawn-Mac-99.0.0.zip","size":%s,"digest":"sha256:%s"}]}' "$SIZE" "$SHA" > upd-srv/latest.json
           python3 -m http.server 8765 --bind 127.0.0.1 --directory upd-srv >/dev/null 2>&1 & WEB=$!
           sleep 2
-          RESPAWN_UPDATE_TEST="$PWD/upd.json" RESPAWN_UPDATE_API=http://127.0.0.1:8765/latest.json "$APPS/Respawn.app/Contents/MacOS/Respawn" & PID=$!
+          ELECTRON_ENABLE_LOGGING=1 RESPAWN_UPDATE_TEST="$PWD/upd.json" RESPAWN_UPDATE_API=http://127.0.0.1:8765/latest.json "$APPS/Respawn.app/Contents/MacOS/Respawn" > app.log 2>&1 & PID=$!
           curl -sf http://127.0.0.1:8765/latest.json >/dev/null && echo "servidor de teste ok"
-          for i in $(seq 1 180); do kill -0 $PID 2>/dev/null || break; sleep 1; done
-          if kill -0 $PID 2>/dev/null; then echo "o app não fechou sozinho"; cat upd.json 2>/dev/null; kill -9 $PID; exit 1; fi
+          for i in $(seq 1 120); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then
+            echo "o app não fechou sozinho"; cat upd.json 2>/dev/null
+            ps -o pid,stat,%cpu,rss,command -p $PID
+            sample $PID 3 -file sample.txt >/dev/null 2>&1; grep -E "Thread_|^ +[0-9]+ " sample.txt | head -120
+            kill -9 $PID; grep -v "XPC error" app.log | tail -60; exit 1
+          fi
           echo "o app fechou depois de ${i}s"
           cat upd.json
           node -e "const r=require('./upd.json'); if (r.result !== 'installing') { console.error('a atualização não começou:', r.result, r.error); process.exit(1) }"
