@@ -105,10 +105,12 @@ const normCode = c => String(c || '').trim().toLowerCase().replace(/[^a-z0-9-]/g
 
 // ---------- estado da sessão ----------
 let room = '';                 // código do servidor aberto
-let srvCfg = null;             // canais e nome do servidor (sincronizado entre todos)
+let srvCfg = null;             // canais e nome do servidor aberto (sincronizado entre todos)
 let view = { type: 'text', id: 'lobby' };
-const peers = new Map();       // id da conexão -> amigo
-let myVoice = null;            // canal de voz em que estou
+let peers = new Map();         // amigos do servidor aberto (id da conexão -> amigo)
+let CR = null;                 // conexão do servidor aberto na tela
+let VR = null;                 // conexão do servidor da chamada (pode ser outro: dá para olhar outro servidor sem sair da voz)
+let myVoice = null;            // canal de voz em que estou (no servidor VR)
 let micOn = true, deaf = false, camOn = false, screenOn = false;
 let actx = null;
 const watchers = new Set();    // quem está assistindo a minha transmissão
@@ -130,28 +132,33 @@ const chById = id => (srvCfg?.channels || []).find(c => c.id === id);
 const chName = id => chById(id)?.name || 'Squad';
 
 // ---------- quem é quem ----------
-function getPeer(id){
-  let p = peers.get(id);
+function getPeer(id, R = CR){
+  let p = R.peers.get(id);
   if (!p) {
-    p = { id, uid: id, name: '', pv: 1, conn: null, call: null, hello: false, connecting: false,
+    p = { id, room: R, uid: id, name: '', pv: 1, conn: null, call: null, hello: false, connecting: false,
           voice: null, mic: true, deaf: false, cam: false, screen: false, viewers: 0,
           status: 'online', text: '', avatar: null, color: null,
           mids: null, senders: {}, rCam: null, rScreen: null, rVoice: null, rSA: null,
           vol: 1, svol: 1, lmute: false, watching: false, thumb: null, rtt: null };
-    peers.set(id, p);
+    R.peers.set(id, p);
   }
   return p;
 }
 const livePeers = () => [...peers.values()].filter(p => p.conn && p.conn.open && p.hello);
-const voicePeers = () => myVoice ? livePeers().filter(p => p.voice === myVoice) : [];
+const vpeerList = () => VR ? [...VR.peers.values()] : [];                       // todos do servidor da chamada
+const voicePeers = () => myVoice ? vpeerList().filter(p => p.conn && p.conn.open && p.hello && p.voice === myVoice) : [];
+const vHere = () => (VR && VR === CR) ? myVoice : null;                         // meu canal de voz, se for neste servidor aberto
+const vCfg = () => (VR && VR.srvCfg) || srvCfg;
+const vChName = () => (vCfg()?.channels || []).find(c => c.id === myVoice)?.name || 'Squad';
+const vSrvName = () => vCfg()?.name || '';
 const peerByUid = uid => livePeers().find(p => p.uid === uid);
 
 // membros já vistos neste servidor (para mostrar quem está offline)
 let known = {};
-function rememberMember(uid, name, color){
-  if (!uid || uid === me.uid) return;
-  known[uid] = { name: String(name || '').slice(0, 24), color: color || null, seen: Date.now() };
-  store.set('rs-known-' + room, known);
+function rememberMember(uid, name, color, R = CR){
+  if (!uid || uid === me.uid || !R) return;
+  R.known[uid] = { name: String(name || '').slice(0, 24), color: color || null, seen: Date.now() };
+  store.set('rs-known-' + R.code, R.known);
 }
 function nameOf(uid){
   if (uid === me.uid) return profile.name;

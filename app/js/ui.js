@@ -7,7 +7,12 @@ function srvInitials(name){
   return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase();
 }
 function renderRail(){
-  $('srvList').innerHTML = servers.map(s => `<button class="srv cut${s.code === room ? ' on' : ''}" data-code="${esc(s.code)}" title="${esc(s.name)}">${esc(srvInitials(s.name))}</button>`).join('');
+  $('srvList').innerHTML = servers.map(s => {
+    const R = rooms.get(s.code), call = VR && VR.code === s.code && myVoice;
+    const badge = R && R !== CR && R.unread ? `<span class="srv-badge${R.mentions ? ' ment' : ''}">${R.mentions || (R.unread > 99 ? '99+' : R.unread)}</span>` : '';
+    const tip = s.name + (call ? ' — você está na voz aqui' : '');
+    return `<div class="srv-wrap"><button class="srv cut${s.code === room ? ' on' : ''}${call ? ' call' : ''}" data-code="${esc(s.code)}" title="${esc(tip)}">${esc(srvInitials(s.name))}</button>${call ? '<span class="srv-call" title="Você está na voz aqui">🔊</span>' : ''}${badge}</div>`;
+  }).join('');
   $('srvList').querySelectorAll('.srv').forEach(b => {
     b.onclick = () => enterRoom(b.dataset.code);
     b.oncontextmenu = e => { e.preventDefault(); serverMenu(b.dataset.code, e.clientX, e.clientY); };
@@ -37,11 +42,13 @@ async function renameServer(){
 async function leaveServer(code, name){
   if (!(await confirmDlg('Sair do servidor', `Sair de "${name || code}"? Você pode voltar depois com o código <b>${esc(code)}</b>.`, 'Sair'))) return;
   servers = servers.filter(s => s.code !== code); saveServers();
+  if (VR && VR.code === code) leaveVoice();
+  const R = rooms.get(code);
   if (code === room) {
-    if (myVoice) leaveVoice();
-    disconnect(); room = ''; srvCfg = null; msgs.clear();
+    if (R) roomDisconnect(R);
+    CR = null; room = ''; srvCfg = null; msgs.clear(); peers = new Map();
     if (servers.length) enterRoom(servers[0].code); else showWelcome();
-  }
+  } else if (R && R !== VR) roomDisconnect(R);
   renderRail();
 }
 
@@ -77,20 +84,26 @@ function joinServer(code){
 
 async function enterRoom(code){
   code = normCode(code); if (!code) return;
-  if (room === code && peer) return;
-  if (myVoice) leaveVoice();
-  disconnect();
+  if (room === code && CR && CR.peer) return;
+  // a chamada continua: o servidor dela fica ligado em segundo plano enquanto você olha outro
   room = code; store.set('rs-active', code);
   if (!servers.some(s => s.code === code)) { servers.push({ code, name: code }); saveServers(); }
-  known = store.get('rs-known-' + code, {});
-  srvCfg = cleanCfg(store.get('rs-srvcfg-' + code, null)) || defaultSrvCfg(servers.find(s => s.code === code)?.name);
+  CR = rooms.get(code) || makeRoom(code);
+  CR.unread = CR.mentions = 0;
+  peers = CR.peers; known = CR.known; srvCfg = CR.srvCfg;
+  typingNames.forEach(t => clearTimeout(t.timer)); typingNames.clear();
+  replyTo = null; editingId = null;
+  dropIdleRooms();
   await loadRoomMessages();
+  if (room !== code) return;            // trocou de novo enquanto carregava
   const lastCh = store.get('rs-lastch-' + code, 'lobby');
   view = { type: 'text', id: chById(lastCh)?.type === 'text' ? lastCh : textChannels()[0].id };
   readMarkAt = lastRead[view.id] || 0;
   $('welcome').classList.add('hide');
-  renderAll(); renderView();
-  connect();
+  renderAll(); renderView(); renderRail();
+  if (!CR.peer) roomConnect(CR); else updateNet();
+  // manda o histórico para quem já estava ligado (as mensagens que chegaram em segundo plano estão no banco)
+  for (const p of livePeers()) sendSyncTo(p);
 }
 
 // ======================= canais =======================
@@ -106,11 +119,11 @@ function renderChannels(){
   h += `<div class="cat"><span>Canais de voz</span><button data-new="voice" title="Criar canal de voz">＋</button></div>`;
   for (const c of voiceChannels()) {
     const users = [];
-    if (myVoice === c.id) users.push({ key: 'me', uid: me.uid, mic: micOn, deaf, cam: camOn, screen: screenOn });
+    if (vHere() === c.id) users.push({ key: 'me', uid: me.uid, mic: micOn, deaf, cam: camOn, screen: screenOn });
     for (const p of livePeers()) if (p.voice === c.id) users.push({ key: p.id, uid: p.uid, mic: p.mic, deaf: p.deaf, cam: p.cam, screen: p.screen, lmute: p.lmute });
     const lim = c.limit || VOICE_MAX;
     const on = view.type === 'voice' && view.id === c.id;
-    h += `<button class="ch${on ? ' active' : ''}" data-voice="${esc(c.id)}" title="${myVoice === c.id ? 'Abrir o canal' : 'Entrar em ' + esc(c.name)}"><span class="ic">🎮</span><span class="nm">${esc(c.name)}</span><span class="cnt">${users.length ? users.length + '/' + lim : ''}</span><span class="gear" data-edit-ch="${esc(c.id)}" title="Editar canal">⚙</span></button>`;
+    h += `<button class="ch${on ? ' active' : ''}" data-voice="${esc(c.id)}" title="${vHere() === c.id ? 'Abrir o canal' : 'Entrar em ' + esc(c.name)}"><span class="ic">🎮</span><span class="nm">${esc(c.name)}</span><span class="cnt">${users.length ? users.length + '/' + lim : ''}</span><span class="gear" data-edit-ch="${esc(c.id)}" title="Editar canal">⚙</span></button>`;
     h += '<div class="voice-users">' + users.map(u => {
       const usr = userOf(u.uid);
       return `<div class="vu" data-user="${esc(u.uid)}">${avatarHtml(usr, 22, { speak: u.key })}<span class="nm">${esc(usr.name)}</span><span class="flags">${u.screen ? '<span class="live-tag">AO VIVO</span>' : ''}${u.cam ? '📷' : ''}${u.lmute ? '🔕' : ''}${u.deaf ? '🎧' : u.mic ? '' : '🔇'}</span></div>`;
@@ -125,7 +138,7 @@ $('channels').addEventListener('click', e => {
   const nw = t.closest('[data-new]'); if (nw) { channelDialog(null, nw.dataset.new); return; }
   const u = t.closest('[data-user]'); if (u) { openProfile(u.dataset.user, u); return; }
   const tx = t.closest('[data-text]'); if (tx) { openText(tx.dataset.text); closeDrawer(); return; }
-  const vc = t.closest('[data-voice]'); if (vc) { if (myVoice === vc.dataset.voice) openVoice(vc.dataset.voice); else joinVoice(vc.dataset.voice); closeDrawer(); }
+  const vc = t.closest('[data-voice]'); if (vc) { if (vHere() === vc.dataset.voice) openVoice(vc.dataset.voice); else joinVoice(vc.dataset.voice); closeDrawer(); }
 });
 $('channels').addEventListener('contextmenu', e => {
   const ch = e.target.closest('[data-text],[data-voice]'); if (!ch) return;
@@ -199,7 +212,7 @@ function renderView(){
   $('voiceView').classList.toggle('hidden', isText);
   $('mhIcon').textContent = isText ? '#' : '🎮';
   $('mhName').textContent = c ? c.name : '';
-  $('mhTopic').textContent = isText ? '' : (myVoice === view.id ? `${voiceCount(view.id)}/${c?.limit || VOICE_MAX} na voz` : '');
+  $('mhTopic').textContent = isText ? '' : (vHere() === view.id ? `${voiceCount(view.id)}/${c?.limit || VOICE_MAX} na voz` : '');
   document.body.classList.toggle('voice-view', !isText);
   if (isText) {
     $('input').placeholder = c ? `Conversar em #${c.name}` : '';
@@ -243,7 +256,7 @@ function setVideo(v, track){
 }
 function renderStage(){
   const box = $('tiles');
-  const inThis = view.type === 'voice' && myVoice === view.id;
+  const inThis = view.type === 'voice' && vHere() === view.id;
   $('vvJoin').classList.toggle('hidden', view.type !== 'voice' || inThis);
   $('tiles').classList.toggle('hidden', !inThis);
   $('controls').classList.toggle('hidden', !inThis);
@@ -251,7 +264,8 @@ function renderStage(){
     const c = chById(view.id);
     const who = livePeers().filter(p => p.voice === view.id);
     $('vvName').textContent = c ? c.name : '';
-    $('vvWho').textContent = who.length ? who.map(p => p.name).join(', ') + (who.length === 1 ? ' está na voz.' : ' estão na voz.') : 'Ninguém na voz agora.';
+    $('vvWho').textContent = (who.length ? who.map(p => p.name).join(', ') + (who.length === 1 ? ' está na voz.' : ' estão na voz.') : 'Ninguém na voz agora.')
+      + (myVoice && VR !== CR ? ` Entrar aqui tira você da voz em ${vSrvName()}.` : '');
   }
   if (!myVoice) { tileEls.forEach(t => t.remove()); tileEls.clear(); return; }
   if (!inThis) return;
@@ -328,6 +342,7 @@ function renderStage(){
       const r = vw.querySelector('input'), lab = vw.querySelector('.vv');
       const k = it.screen ? 'svol' : 'vol';
       vw.title = it.screen ? 'Volume da transmissão' : 'Volume de ' + it.name;
+      r.max = it.screen ? STREAM_MAX : 2;
       r.value = it.peer[k]; lab.textContent = Math.round(it.peer[k] * 100) + '%';
       r.oninput = () => { it.peer[k] = +r.value; lab.textContent = Math.round(r.value * 100) + '%'; store.set((it.screen ? 'rs-svol-' : 'rs-vol-') + it.peer.uid, it.peer[k]); applyVolume(it.peer); };
     }
@@ -365,7 +380,7 @@ function renderVoicePanel(){
   st.className = 'vp-status' + (avg == null ? '' : avg < 120 ? '' : avg < 250 ? ' mid' : ' bad');
   st.innerHTML = `<span class="bars"><i></i><i></i><i></i></span> Voz conectada${avg != null ? ` · ${avg} ms` : ''}`;
   st.title = rtts.length ? voicePeers().filter(p => p.rtt != null).map(p => `${p.name}: ${p.rtt} ms`).join('\n') : 'Ping com a galera do canal';
-  $('vpSub').textContent = `${chName(myVoice)} / ${srvCfg ? srvCfg.name : ''}`;
+  $('vpSub').textContent = `${vChName()} / ${vSrvName()}`;
 }
 function renderMe(){
   $('meName').textContent = profile.name || '—';
@@ -385,12 +400,12 @@ $('cSysAudio').onclick = () => {
 };
 $('cChat').onclick = () => openText(store.get('rs-lastch-' + room, textChannels()[0]?.id) || textChannels()[0].id);
 $('cLeave').onclick = $('vpLeave').onclick = leaveVoice;
-$('vpSub').onclick = () => myVoice && openVoice(myVoice);
+$('vpSub').onclick = async () => { if (!myVoice) return; if (VR !== CR) await enterRoom(VR.code); openVoice(myVoice); };
 
 // ======================= membros =======================
 function renderMembers(){
   if (!room) { $('memList').innerHTML = ''; return; }
-  const online = [{ uid: me.uid, voice: myVoice, screen: screenOn, cam: camOn, text: profile.text, status: myStatus() }]
+  const online = [{ uid: me.uid, voice: vHere(), screen: screenOn, cam: camOn, text: profile.text, status: myStatus() }]
     .concat(livePeers().map(p => ({ uid: p.uid, voice: p.voice, screen: p.screen, cam: p.cam, text: p.text, status: p.status })));
   const onUids = new Set(online.map(o => o.uid));
   const offline = Object.entries(known).filter(([uid]) => !onUids.has(uid)).map(([uid, k]) => ({ uid, name: k.name })).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 50);
@@ -407,7 +422,7 @@ $('memList').addEventListener('click', e => { const m = e.target.closest('[data-
 
 function renderAll(){
   renderRail(); renderChannels(); renderMembers(); renderControls();
-  if (view.type === 'voice') { renderStage(); $('mhTopic').textContent = myVoice === view.id ? `${voiceCount(view.id)}/${chById(view.id)?.limit || VOICE_MAX} na voz` : ''; }
+  if (view.type === 'voice') { renderStage(); $('mhTopic').textContent = vHere() === view.id ? `${voiceCount(view.id)}/${chById(view.id)?.limit || VOICE_MAX} na voz` : ''; }
   updateNet(); paintSpeaking();
 }
 
@@ -418,7 +433,7 @@ function openProfile(uid, anchor){
   const pop = $('popup');
   const color = u.color || colorFor(uid);
   const st = mine ? myStatus() : u.status;
-  const voice = mine ? myVoice : p?.voice;
+  const voice = mine ? vHere() : p?.voice;
   let h = `<div class="pp-banner" style="background:${color}"></div><div class="pp-av">${avatarHtml(u, 80, { status: true })}</div><div class="pp-body">
     <div class="pp-name">${esc(u.name)}</div>
     <div class="pp-st">${esc(STATUS_TXT[st] || '')}${(mine ? profile.text : p?.text) ? ' — ' + esc(mine ? profile.text : p.text) : ''}</div>`;
@@ -426,8 +441,8 @@ function openProfile(uid, anchor){
   if (p) {
     h += `<div class="pp-sec"><label>Volume da voz <span id="ppVolV">${Math.round(p.vol * 100)}%</span></label><input type="range" id="ppVol" min="0" max="2" step="0.05" value="${p.vol}">
       <label class="chk"><input type="checkbox" id="ppMute"${p.lmute ? ' checked' : ''}> Silenciar para mim</label></div>`;
-    if (p.screen) h += `<div class="pp-sec"><label>Volume da transmissão <span id="ppSVolV">${Math.round(p.svol * 100)}%</span></label><input type="range" id="ppSVol" min="0" max="2" step="0.05" value="${p.svol}"></div>`;
-    h += `<div class="pp-btns"><button class="btn sec" id="ppMention">@ Mencionar</button>${p.screen && myVoice && p.voice === myVoice && !p.watching ? '<button class="btn cut" id="ppWatch">▶ Assistir</button>' : ''}</div>`;
+    if (p.screen) h += `<div class="pp-sec"><label>Volume da transmissão <span id="ppSVolV">${Math.round(p.svol * 100)}%</span></label><input type="range" id="ppSVol" min="0" max="${STREAM_MAX}" step="0.05" value="${p.svol}"></div>`;
+    h += `<div class="pp-btns"><button class="btn sec" id="ppMention">@ Mencionar</button>${p.screen && vHere() && p.voice === myVoice && !p.watching ? '<button class="btn cut" id="ppWatch">▶ Assistir</button>' : ''}</div>`;
   } else if (mine) h += `<div class="pp-btns"><button class="btn sec" id="ppEdit">✏️ Editar perfil</button></div>`;
   else h += `<div class="pp-sec"><label>Offline</label><div class="note" style="margin-top:4px">Visto por último em ${known[uid]?.seen ? new Date(known[uid].seen).toLocaleString('pt-BR') : '—'}</div></div>`;
   pop.innerHTML = h + '</div>';
@@ -580,7 +595,7 @@ function pushOverlay(){
     const users = !show ? [] : [{ uid: me.uid, name: profile.name, color: profile.color || colorFor(me.uid), sp: speaking.has('me'), me: true, mic: micOn, deaf, scr: screenOn }]
       .concat(voicePeers().map(p => ({ uid: p.uid, name: p.name, color: p.color || colorFor(p.uid), sp: speaking.has(p.id), mic: p.mic, deaf: p.deaf, scr: p.screen })));
     const now = Date.now(); ovMsgs = ovMsgs.filter(m => now - m.t < 9000);
-    window.desk.setOverlay({ show, channel: show ? chName(myVoice) : '', users, msgs: show ? ovMsgs : [] });
+    window.desk.setOverlay({ show, channel: show ? vChName() : '', users, msgs: show ? ovMsgs : [] });
     const av = {}; for (const u of users) { const a = userOf(u.uid).avatar; if (a) av[u.uid] = a; }
     const sig = Object.entries(av).map(([k, v]) => k + v.length).join('|');
     if (sig !== lastOvAv) { lastOvAv = sig; window.desk.setOverlayAvatars(av); }
@@ -597,7 +612,7 @@ function overlayMsg(m){
 let lastTray = '';
 function pushTray(){
   if (!isDesk) return;
-  const s = { muted: !micOn, deaf, voice: myVoice ? chName(myVoice) : '', unread: unreadAway };
+  const s = { muted: !micOn, deaf, voice: myVoice ? vChName() : '', unread: unreadAway };
   const j = JSON.stringify(s);
   if (j !== lastTray) { lastTray = j; window.desk.setTrayState(s); }
 }
@@ -917,7 +932,7 @@ function startUpdate(){
   if (!upd || !upd.version) return;
   updHidden = '';
   if (!upd.auto) { window.desk.openRelease(); return; }
-  try { for (const p of peers.values()) if (p.conn && p.conn.open) p.conn.send({ t: 'bye' }); } catch {}
+  try { for (const R of rooms.values()) for (const p of R.peers.values()) if (p.conn && p.conn.open) p.conn.send({ t: 'bye' }); } catch {}
   window.desk.installUpdate();
 }
 if (isDesk && window.desk.updateState) {
@@ -939,11 +954,11 @@ if (isDesk && window.desk.updateState) {
 // diagnóstico (só ligado nos testes)
 if (store.get('rs-debug', false)) {
   window.__rs = () => ({ pttDown, gateOn, micOn, deaf, mode: cfg.mode, micLevel, thr: threshold(), hookOn, users: [...micUsers], voice: myVoice, unread: unreadAway, watchers: [...watchers], room, rnn: !!(mic && mic.rnn) });
-  window.__rsPcs = () => [...peers.values()].filter(p => p.call && p.call.peerConnection).map(p => ({ name: p.name, pc: p.call.peerConnection }));
+  window.__rsPcs = () => vpeerList().filter(p => p.call && p.call.peerConnection).map(p => ({ name: p.name, pc: p.call.peerConnection }));
 }
 
 // ======================= início =======================
-window.addEventListener('beforeunload', () => { try { for (const p of peers.values()) if (p.conn && p.conn.open) p.conn.send({ t: 'bye' }); } catch {} try { hub && hub.destroy(); } catch {} try { peer && peer.destroy(); } catch {} });
+window.addEventListener('beforeunload', () => { for (const R of [...rooms.values()]) { try { roomDisconnect(R); } catch {} } });
 applyLook();
 renderMe();
 renderRail();

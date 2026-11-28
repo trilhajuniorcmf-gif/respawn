@@ -463,3 +463,10 @@ body.no-members .members{display:none}
 .upd-notes{margin-top:8px;max-height:160px;overflow:auto;font-size:12.5px;color:var(--muted);white-space:pre-wrap;background:var(--bg2);padding:8px 10px}
 .upd-row{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:4px 0}
 .upd-row .btn{width:auto}
+
+/* servidores: chamada em outro servidor e mensagens novas */
+.srv-wrap{position:relative;width:48px;height:48px;flex-shrink:0}
+.srv-wrap .srv-call{position:absolute;left:-6px;bottom:-5px;font-size:11px;line-height:1;background:var(--bg0);padding:3px;border-radius:50%;pointer-events:none}
+.srv.call{box-shadow:inset 0 0 0 2px var(--green)}
+.srv-wrap .srv-badge{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;background:var(--bg5);color:var(--text);font:700 11px/16px var(--display);text-align:center;border-radius:9px;border:2px solid var(--bg0);pointer-events:none}
+.srv-wrap .srv-badge.ment{background:var(--red);color:#fff}

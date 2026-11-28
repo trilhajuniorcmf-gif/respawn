@@ -218,40 +218,43 @@ function onHotkey(action, down){
 }
 
 // ---------- entrar, trocar e sair da voz ----------
-function voiceCount(ch){ return livePeers().filter(p => p.voice === ch).length + (myVoice === ch ? 1 : 0); }
+function voiceCount(ch){ return livePeers().filter(p => p.voice === ch).length + (vHere() === ch ? 1 : 0); }
 async function joinVoice(ch){
   const vc = voiceChannels();
   if (!vc.length) return;
-  ch = chById(ch)?.type === 'voice' ? ch : (myVoice || (chById(store.get('rs-lastvoice', '')) ? store.get('rs-lastvoice', '') : vc[0].id));
-  if (myVoice === ch) { openVoice(ch); return; }
+  ch = chById(ch)?.type === 'voice' ? ch : (vHere() || (chById(store.get('rs-lastvoice', '')) ? store.get('rs-lastvoice', '') : vc[0].id));
+  if (vHere() === ch) { openVoice(ch); return; }
   const lim = chById(ch).limit || VOICE_MAX;
   if (voiceCount(ch) >= lim) return toast(`O canal ${chName(ch)} está cheio (${lim} pessoas)`);
-  if (myVoice) { switchVoice(ch); openVoice(ch); return; }
+  if (myVoice && VR === CR) { switchVoice(ch); openVoice(ch); return; }
+  // na voz em outro servidor: sai de lá e entra aqui (como no Discord)
+  if (myVoice) leaveVoice(true);
   if (!navigator.mediaDevices?.getUserMedia) return toast('Microfone indisponível neste navegador.');
   try { await acquireMic('voice'); } catch { return toast('Não consegui acessar o microfone — verifique a permissão'); }
   ensureOut();
   camSlot = makeBlank(); screenSlot = makeBlank();
   localStream = new MediaStream([voiceTrack(), camSlot, screenSlot, saTrack()]);
-  myVoice = ch; store.set('rs-lastvoice', ch);
+  myVoice = ch; VR = CR; store.set('rs-lastvoice', ch);
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   $('voicePanel').classList.add('on');
   sfx('join');
   openVoice(ch);
   broadcastState();
-  for (const p of peers.values()) maybeCall(p);
+  for (const p of vpeerList()) maybeCall(p);
+  renderRail();
 }
 function switchVoice(ch){
   myVoice = ch; store.set('rs-lastvoice', ch);
-  for (const p of peers.values()) if (p.voice !== ch) { endPeerCall(p); watchers.delete(p.id); p.watching = false; }
+  for (const p of vpeerList()) if (p.voice !== ch) { endPeerCall(p); watchers.delete(p.id); p.watching = false; }
   focusKey = null; autoFocus = true;
   sfx('join');
   broadcastState();
-  for (const p of peers.values()) maybeCall(p);
+  for (const p of vpeerList()) maybeCall(p);
 }
-function leaveVoice(){
+function leaveVoice(moving){
   if (!myVoice) return;
-  const was = myVoice;
-  for (const p of peers.values()) { endPeerCall(p); p.watching = false; }
+  const was = myVoice, wasHere = VR === CR;
+  for (const p of vpeerList()) { endPeerCall(p); p.watching = false; }
   watchers.clear();
   stopScreen(true);
   [camTrack, camSlot, screenSlot].forEach(t => t && t.stop());
@@ -263,21 +266,25 @@ function leaveVoice(){
   $('voicePanel').classList.remove('on');
   setCinema(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  sfx('leave');
+  if (!moving) sfx('leave');
   broadcastState();
-  if (view.type === 'voice' && view.id === was) renderView();
+  VR = null;
+  // o servidor da chamada só ficava ligado por causa dela
+  dropIdleRooms();
+  if (wasHere && view.type === 'voice' && view.id === was) renderView();
 }
 
 // ---------- chamadas ----------
 function maybeCall(p){
-  if (!myVoice || p.voice !== myVoice || p.call || !peer || !p.conn || !p.conn.open || !localStream) return;
-  if (me.id < p.id) {
-    const c = peer.call(p.id, localStream, { sdpTransform: tuneSdp });
+  const R = p.room;
+  if (!myVoice || R !== VR || p.voice !== myVoice || p.call || !R.peer || !p.conn || !p.conn.open || !localStream) return;
+  if (R.myId < p.id) {
+    const c = R.peer.call(p.id, localStream, { sdpTransform: tuneSdp });
     if (c) setupCall(p, c);
   }
 }
-function onIncomingCall(c){
-  const p = peers.get(c.peer);
+function onIncomingCall(R, c){
+  const p = R === VR ? R.peers.get(c.peer) : null;
   // recusa só se a pessoa com certeza está em outro canal (o aviso dela pode chegar depois da ligação)
   if (!myVoice || !localStream || !p || (p.hello && p.voice && p.voice !== myVoice)) { c.close(); return; }
   if (p.call) { try { p.call.close(); } catch {} }
@@ -341,7 +348,7 @@ function mapRemote(p){
 function setRemoteAudio(p, k, track){
   const key = 'a_' + k, cur = p[key];
   if (cur && cur.track === track) return;
-  if (cur) { try { cur.src.disconnect(); cur.gain.disconnect(); } catch {} cur.el.srcObject = null; cur.el.remove(); }
+  if (cur) { try { cur.src.disconnect(); cur.gain.disconnect(); if (cur.lim) { cur.lim.disconnect(); cur.lim.drive.disconnect(); } } catch {} cur.el.srcObject = null; cur.el.remove(); }
   p[key] = null;
   if (!track) return;
   ensureOut();
@@ -355,16 +362,55 @@ function setRemoteAudio(p, k, track){
   // voz é mono: pega o primeiro canal e toca igual nos dois lados do fone
   // (quem está na 2.1 ou antes com a supressão por IA manda a voz só no canal da esquerda)
   if (k === 'v') { gain.channelCount = 1; gain.channelCountMode = 'explicit'; gain.channelInterpretation = 'discrete'; }
-  src.connect(gain); gain.connect(outGain);
+  src.connect(gain);
+  // som da transmissão acima de 100%: passa por um limitador, senão filme e jogo (que já vêm alto) só estouram em vez de ficar mais alto
+  let lim = null;
+  if (k === 'sa') {
+    lim = actx.createDynamicsCompressor();
+    lim.threshold.value = -1; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.2;
+    lim.drive = actx.createGain();
+    lim.connect(lim.drive); lim.drive.connect(softClip());
+  } else gain.connect(outGain);
   let an = null;
   if (k === 'v') { an = actx.createAnalyser(); an.fftSize = 512; src.connect(an); }
-  p[key] = { track, el, src, gain, an, buf: an ? new Uint8Array(512) : null };
+  p[key] = { track, el, src, gain, lim, via: null, an, buf: an ? new Uint8Array(512) : null };
   applyVolume(p);
   if (an && !speakTimer) speakTimer = setInterval(speakTick, 60);
 }
+// volume que o ouvido percebe: para soar o dobro, o som precisa de +10 dB (3,16×), não de 2×.
+// 200% = +10 dB, 500% = +23 dB, 50% = metade do volume percebido
+const STREAM_MAX = 5;
+// proteção final: abaixo de 80% passa igual; perto do máximo arredonda em vez de estourar
+let softClipNode = null;
+function softClip(){
+  if (softClipNode) return softClipNode;
+  const n = 4096, curve = new Float32Array(n), k = 0.8;
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1) * 2 - 1, ax = Math.abs(x);     // a curva cobre a entrada de -1 a 1 (acima disso fica no fim da curva)
+    curve[i] = Math.sign(x) * (ax <= k ? ax : k + (1 - k) * Math.tanh((ax - k) / (1 - k)));
+  }
+  softClipNode = actx.createWaveShaper(); softClipNode.curve = curve; softClipNode.oversample = 'none';
+  softClipNode.connect(ensureOut());
+  return softClipNode;
+}
+const loudGain = v => v <= 0 ? 0 : Math.pow(v, Math.log2(Math.pow(10, 10 / 20)));
 function applyVolume(p){
   if (p.a_v) p.a_v.gain.gain.value = p.lmute ? 0 : p.vol;
-  if (p.a_sa) p.a_sa.gain.gain.value = p.watching ? p.svol : 0;
+  const a = p.a_sa;
+  if (a) {
+    const g = p.watching ? loudGain(Math.min(STREAM_MAX, p.svol)) : 0;
+    a.gain.gain.setTargetAtTime(g, actx.currentTime, 0.03);
+    // até 100% vai direto; acima disso passa pelo limitador
+    // acima de 200% o som já está no teto: dali em diante ele é "empurrado" contra o teto com saturação suave
+    const gdb = g > 0 ? 20 * Math.log10(g) : -99;
+    a.lim.drive.gain.setTargetAtTime(Math.pow(10, Math.min(8, Math.max(0, (gdb - 10) * 0.6)) / 20), actx.currentTime, 0.03);
+    const via = g > 1 ? 'lim' : 'direct';
+    if (a.via !== via) {
+      try { a.gain.disconnect(); } catch {}
+      a.gain.connect(via === 'lim' ? a.lim : outGain);
+      a.via = via;
+    }
+  }
 }
 function applyOutput(){
   if (actx && actx.setSinkId) actx.setSinkId(cfg.outputId || '').catch(() => {});
@@ -440,7 +486,7 @@ function setEnc(sender, fn){
 // quem recebe a transmissão: só quem clicou em "Assistir" (versões antigas recebem sempre)
 const streamOnFor = p => screenOn && (p.pv < 3 || watchers.has(p.id));
 function applySendParams(){
-  const calls = [...peers.values()].filter(p => p.call);
+  const calls = vpeerList().filter(p => p.call);
   const n = calls.length;
   const w = Math.max(1, calls.filter(streamOnFor).length);
   for (const p of calls) {
@@ -474,7 +520,7 @@ function applyTracksTo(p){
   if (s.cam && camSlot) s.cam.replaceTrack(camTrack || camSlot).then(applySendParams).catch(() => {});
   if (s.screen && screenSlot) s.screen.replaceTrack(screenTrack || screenSlot).then(applySendParams).catch(() => {});
 }
-function applyTracks(){ for (const p of peers.values()) if (p.call) applyTracksTo(p); renderAll(); }
+function applyTracks(){ for (const p of vpeerList()) if (p.call) applyTracksTo(p); renderAll(); }
 
 // ---------- câmera ----------
 async function openCamera(){
@@ -537,7 +583,7 @@ const speaking = new Set();
 let speakTimer = null;
 function speakTick(){
   let any = false;
-  for (const p of peers.values()) {
+  for (const p of vpeerList()) {
     const a = p.a_v;
     if (!a || !a.an) continue;
     any = true;

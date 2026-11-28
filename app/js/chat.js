@@ -23,10 +23,10 @@ async function loadRoomMessages(){
   lastRead = store.get('rs-read-' + room, {});
 }
 function saveMsg(m){ msgs.set(m.id, m); db.put('msgs', m); }
-function cleanMsg(m){
+function cleanMsg(m, srv = room){
   if (!m || typeof m !== 'object' || !m.id) return null;
   const o = {
-    id: String(m.id).slice(0, 64), srv: room, ch: String(m.ch || 'lobby').slice(0, 24),
+    id: String(m.id).slice(0, 64), srv, ch: String(m.ch || 'lobby').slice(0, 24),
     uid: String(m.uid || '').slice(0, 40), from: String(m.from || '').slice(0, 24), text: String(m.text || '').slice(0, 4000),
     ts: +m.ts || Date.now(), v: Math.max(0, m.v | 0), edited: +m.edited || 0, deleted: !!m.deleted,
     reply: m.reply ? String(m.reply).slice(0, 64) : null, reactions: {}
@@ -64,8 +64,48 @@ function onMsgUpsert(p, raw){
 }
 // sincronia: cada um manda o que tem; o outro devolve o que falta ou está mais novo
 function sendSyncTo(p){
+  if (p.room !== CR) return bgSendSync(p);
   const ids = [...msgs.values()].sort((a, b) => b.ts - a.ts).slice(0, 600).map(m => [m.id, m.v]);
   sendTo(p, { t: 'sync', srv: room, ids });
+}
+
+// ---------- servidor em segundo plano (o da chamada, enquanto você olha outro) ----------
+// as mensagens vão direto para o banco; quando você volta para ele, elas aparecem
+async function bgSendSync(p){
+  const R = p.room, list = await db.bySrv(R.code);
+  sendTo(p, { t: 'sync', srv: R.code, ids: list.sort((a, b) => b.ts - a.ts).slice(0, 600).map(m => [m.id, m.v]) });
+}
+async function bgSync(R, p, d){
+  if (d.srv && d.srv !== R.code) return;
+  const have = new Map(Array.isArray(d.ids) ? d.ids.filter(x => Array.isArray(x)).map(x => [String(x[0]), x[1] | 0]) : []);
+  const list = await db.bySrv(R.code);
+  for (const m of list.filter(m => !have.has(m.id) || have.get(m.id) < m.v).sort((a, b) => a.ts - b.ts).slice(-300)) sendTo(p, { t: 'msg', m });
+}
+async function bgMsg(R, p, raw){
+  const m = cleanMsg(raw, R.code);
+  if (!m) return;
+  const cur = await db.get('msgs', m.id);
+  if (cur && m.v <= cur.v) return;
+  if (R === CR) return onMsgUpsert(p, raw);      // voltou para esse servidor enquanto lia o banco
+  await db.put('msgs', m);
+  if (cur || m.deleted || m.uid === me.uid) return;
+  const read = store.get('rs-read-' + R.code, {});
+  if (m.ts <= (read[m.ch] || 0)) return;
+  const mention = isMention(m.text);
+  R.unread++; if (mention) R.mentions++;
+  renderRail();
+  if (Date.now() - m.ts > 60000) return;
+  if (typeof overlayMsg === 'function') overlayMsg(m);
+  const dnd = myStatus() === 'dnd';
+  if (!dnd && mention) sfx('mention');
+  if (!appFocused) { unreadAway++; updateUnread(); isDesk && window.desk.attention(); }
+  if (!dnd && ((cfg.notifyMsg && !appFocused) || (mention && cfg.notifyMention)) && 'Notification' in window && Notification.permission === 'granted') {
+    try {
+      const ch = (R.srvCfg?.channels || []).find(c => c.id === m.ch);
+      const n = new Notification((mention ? '@ ' : '') + (m.from || 'Respawn') + ' (' + (R.srvCfg?.name || R.code) + (ch ? ' · #' + ch.name : '') + ')', { body: m.file ? '📎 ' + m.file.name : m.text, silent: true });
+      n.onclick = async () => { isDesk ? window.desk.showWindow() : window.focus(); await enterRoom(R.code); openText(m.ch); };
+    } catch {}
+  }
 }
 function onSync(p, d){
   if (d.srv && d.srv !== room) return;

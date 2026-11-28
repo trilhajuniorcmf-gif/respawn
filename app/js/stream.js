@@ -341,7 +341,7 @@ function grabThumb(){
   g.drawImage(thumbVideo, (384 - w) / 2, (216 - h) / 2, w, h);
   return c.toDataURL('image/jpeg', 0.6);
 }
-function broadcastThumb(){ const img = grabThumb(); if (img) broadcast({ t: 'thumb', img }); }
+function broadcastThumb(){ const img = grabThumb(); if (img) vbroadcast({ t: 'thumb', img }); }
 function sendThumbTo(p){ const img = grabThumb(); if (img) sendTo(p, { t: 'thumb', img }); }
 setInterval(() => { if (screenOn) broadcastThumb(); }, 8000);
 
@@ -411,7 +411,7 @@ async function qualityTick(){
       toast('Seu processador estava no limite: mudei a transmissão para H.264 para manter a fluidez');
     }
     b.classList.toggle('warn', !!LIMIT_TXT[lim]);
-    if (lim !== lastLim) { lastLim = lim; broadcast({ t: 'qlimit', v: lim }); }
+    if (lim !== lastLim) { lastLim = lim; vbroadcast({ t: 'qlimit', v: lim }); }
   }
 }
 setInterval(qualityTick, 2000);
