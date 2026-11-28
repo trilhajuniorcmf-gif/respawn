@@ -192,7 +192,8 @@ function init(onChange){
   if (process.env.RESPAWN_UPDATE_TEST) {
     report('start');
     let n = 0; setInterval(() => { n++; if (n % 5 === 0) step('vivo ' + n + 's'); }, 1000).unref();
-    check(true).then(st => {
+    // como no uso de verdade: só depois que o app terminou de abrir
+    new Promise(r => setTimeout(r, +process.env.RESPAWN_UPDATE_DELAY || 10000)).then(() => check(true)).then(st => {
       report('checked');
       if (st.status !== 'available' || !st.auto) { report('not-available'); app.quit(); return; }
       report('downloading');
