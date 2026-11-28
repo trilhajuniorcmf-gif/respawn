@@ -8,6 +8,8 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
+const { Readable, Transform } = require('stream');
+const { pipeline } = require('stream/promises');
 
 const REPO = 'trilhajuniorcmf-gif/respawn';
 const API = process.env.RESPAWN_UPDATE_API || `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -79,31 +81,42 @@ async function check(manual){
 }
 
 function step(t){ if (process.env.RESPAWN_UPDATE_TEST) { trace.push(((Date.now() - T0) / 1000).toFixed(1) + 's ' + t); report(lastResult); } }
-async function download(asset, file){
-  step('fetch ' + asset.url);
-  const r = await fetch(asset.url, { redirect: 'follow', headers: { 'user-agent': 'Respawn-updater' } });
-  step('resposta ' + r.status + ' ' + (r.headers.get('content-length') || '?'));
-  if (!r.ok || !r.body) throw new Error('não consegui baixar (' + r.status + ')');
-  const total = asset.size || +r.headers.get('content-length') || 0;
-  const hash = crypto.createHash('sha256');
-  const out = fs.createWriteStream(file);
-  let got = 0, last = 0;
-  const reader = r.body.getReader();
+async function downloadOnce(asset, file){
+  const ctl = new AbortController();
+  let idle = null;
+  const poke = () => { clearTimeout(idle); idle = setTimeout(() => ctl.abort(), +process.env.RESPAWN_UPDATE_IDLE || 30000); };   // 30 s sem chegar nada: desiste e tenta de novo
+  poke();
   try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const buf = Buffer.from(value);
-      hash.update(buf); got += buf.length;
-      if (!out.write(buf)) await new Promise(res => out.once('drain', res));
-      const now = Date.now();
-      if (now - last > 250) { last = now; set({ progress: total ? Math.min(0.999, got / total) : 0, got, total }); }
-    }
-  } finally { await new Promise(res => out.end(res)); }
-  step('baixou ' + got);
-  if (total && got !== total) throw new Error('o download veio incompleto');
-  if (asset.sha256 && hash.digest('hex') !== asset.sha256) throw new Error('o arquivo baixado não confere');
-  set({ progress: 1, got, total });
+    step('fetch ' + asset.url);
+    const r = await fetch(asset.url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': 'Respawn-updater' } });
+    step('resposta ' + r.status + ' ' + (r.headers.get('content-length') || '?'));
+    if (!r.ok || !r.body) throw new Error('não consegui baixar (' + r.status + ')');
+    const total = asset.size || +r.headers.get('content-length') || 0;
+    const hash = crypto.createHash('sha256');
+    let got = 0, last = 0;
+    const meter = new Transform({
+      transform(chunk, _enc, cb) {
+        poke(); hash.update(chunk); got += chunk.length;
+        const now = Date.now();
+        if (now - last > 250) { last = now; set({ progress: total ? Math.min(0.999, got / total) : 0, got, total }); }
+        cb(null, chunk);
+      }
+    });
+    await pipeline(Readable.fromWeb(r.body), meter, fs.createWriteStream(file));
+    step('baixou ' + got);
+    if (total && got !== total) throw new Error('o download veio incompleto');
+    if (asset.sha256 && hash.digest('hex') !== asset.sha256) throw Object.assign(new Error('o arquivo baixado não confere'), { fatal: true });
+    set({ progress: 1, got, total });
+  } catch (e) {
+    if (e.name === 'AbortError' || ctl.signal.aborted) throw new Error('o download parou de responder');
+    throw e;
+  } finally { clearTimeout(idle); }
+}
+async function download(asset, file){
+  for (let i = 1; ; i++) {
+    try { return await downloadOnce(asset, file); }
+    catch (e) { step('falhou ' + i + ': ' + e.message); if (e.fatal || i >= 3) throw e; set({ progress: 0 }); await new Promise(r => setTimeout(r, 1500)); }
+  }
 }
 
 function run(cmd, args){ return new Promise((res, rej) => execFile(cmd, args, { maxBuffer: 1 << 20 }, (e, so, se) => e ? rej(new Error((se || e.message).toString().trim())) : res(so))); }
