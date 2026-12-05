@@ -232,8 +232,9 @@ function tileFor(key){
     t = document.createElement('div');
     t.className = 'tile';
     t.innerHTML = `<span class="av tile-av"></span><video autoplay playsinline muted></video><div class="label"></div><div class="qbadge hidden"></div><div class="watch hidden"></div>
-      <div class="tools"><span class="volw hidden" title="Volume">🔉<input type="range" min="0" max="2" step="0.05"><b class="vv"></b></span><button data-act="squal" class="hidden" title="Qualidade da transmissão">⚙ Qualidade</button><button data-act="unwatch" class="hidden" title="Parar de assistir">⏹ Parar</button><button data-act="cinema" class="hidden" title="Modo cinema (Esc sai)">🎬 Cinema</button><button data-act="pin" title="Destacar">📌</button><button data-act="fs" title="Tela cheia">⛶</button></div>`;
+      <div class="tools"><span class="volw hidden" title="Volume">🔉<input type="range" min="0" max="2" step="0.05"><b class="vv"></b></span><button data-act="squal" class="hidden" title="Qualidade da transmissão">⚙ Qualidade</button><button data-act="unwatch" class="hidden" title="Parar de assistir">⏹ Parar</button><button data-act="cams" class="hidden" title="Mostrar ou esconder as câmeras por cima da transmissão">👥 Câmeras</button><button data-act="cinema" class="hidden" title="Modo cinema (Esc sai)">🎬 Cinema</button><button data-act="pin" title="Destacar">📌</button><button data-act="fs" title="Tela cheia">⛶</button></div>`;
     t.querySelector('[data-act="cinema"]').onclick = e => { e.stopPropagation(); setCinema(!document.body.classList.contains('cinema'), key); };
+    t.querySelector('[data-act="cams"]').onclick = e => { e.stopPropagation(); camFloat.on = !camFloat.on; saveCamFloat(); renderStage(); };
     t.querySelector('[data-act="pin"]').onclick = e => { e.stopPropagation(); focusKey = focusKey === key ? null : key; autoFocus = false; renderStage(); };
     t.querySelector('[data-act="fs"]').onclick = e => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(() => {}); };
     t.querySelector('[data-act="squal"]').onclick = e => {
@@ -243,7 +244,7 @@ function tileFor(key){
       else { const p = peers.get(key.slice(4)); if (p) openViewerQuality(p, r.left, r.bottom + 4); }
     };
     t.querySelector('[data-act="unwatch"]').onclick = e => { e.stopPropagation(); const p = peers.get(key.slice(4)); if (p) watchStream(p, false); };
-    t.ondblclick = e => { if (e.target.closest('.tools,.watch')) return; document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(() => {}); };
+    t.ondblclick = e => { if (e.target.closest('.tools,.watch,.camfloat')) return; document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen?.().catch(() => {}); };
     tileEls.set(key, t);
   }
   return t;
@@ -348,10 +349,94 @@ function renderStage(){
     }
   }
   if (!focusKey) items.forEach(it => box.appendChild(tileFor(it.key)));
+  renderCamFloat(items);
   document.querySelectorAll('#tiles video').forEach(v => { if (v.srcObject && v.paused) v.play().catch(() => {}); });
   paintSpeaking();
 }
 $('vvJoinBtn').onclick = () => joinVoice(view.id);
+
+// ======================= câmeras em miniatura por cima da transmissão =======================
+// No modo cinema e na tela cheia a coluna do lado some; as câmeras ligadas ficam por cima da
+// transmissão, num canto (arrastável), como no Discord.
+const camFloat = Object.assign({ on: true, corner: 'br', size: 'm' }, store.get('rs-camfloat', {}));
+const saveCamFloat = () => store.set('rs-camfloat', camFloat);
+const camEls = new Map();
+let camBox = null;
+function camBoxEl(){
+  if (camBox) return camBox;
+  camBox = document.createElement('div');
+  camBox.id = 'camFloat';
+  camBox.innerHTML = `<div class="cf-list"></div><div class="cf-tools"><button data-cf="size" title="Tamanho das câmeras">⤢</button><button data-cf="hide" title="Esconder as câmeras">✕</button></div>`;
+  camBox.querySelector('[data-cf="size"]').onclick = e => { e.stopPropagation(); camFloat.size = { s: 'm', m: 'l', l: 's' }[camFloat.size] || 'm'; saveCamFloat(); renderStage(); };
+  camBox.querySelector('[data-cf="hide"]').onclick = e => { e.stopPropagation(); camFloat.on = false; saveCamFloat(); renderStage(); };
+  camBox.ondblclick = e => e.stopPropagation();
+  // arrastar para outro canto
+  camBox.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const host = camBox.parentElement; if (!host) return;
+    const hr = host.getBoundingClientRect(), br = camBox.getBoundingClientRect();
+    const ox = e.clientX - br.left, oy = e.clientY - br.top;
+    camBox.setPointerCapture(e.pointerId); camBox.classList.add('drag');
+    const move = ev => {
+      const x = Math.min(Math.max(0, ev.clientX - hr.left - ox), hr.width - br.width);
+      const y = Math.min(Math.max(0, ev.clientY - hr.top - oy), hr.height - br.height);
+      Object.assign(camBox.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+    };
+    const up = ev => {
+      camBox.removeEventListener('pointermove', move); camBox.removeEventListener('pointerup', up); camBox.removeEventListener('pointercancel', up);
+      camBox.classList.remove('drag');
+      const r = camBox.getBoundingClientRect();
+      const cx = r.left + r.width / 2 - hr.left, cy = r.top + r.height / 2 - hr.top;
+      camFloat.corner = (cy < hr.height / 2 ? 't' : 'b') + (cx < hr.width / 2 ? 'l' : 'r');
+      camBox.style.left = camBox.style.top = camBox.style.right = camBox.style.bottom = '';
+      saveCamFloat(); renderStage();
+    };
+    camBox.addEventListener('pointermove', move); camBox.addEventListener('pointerup', up); camBox.addEventListener('pointercancel', up);
+  });
+  return camBox;
+}
+function renderCamFloat(items){
+  const focus = focusKey && items.find(i => i.key === focusKey);
+  const host = focus && focus.screen ? tileEls.get(focusKey) : null;
+  const cams = items.filter(i => !i.screen && i.video && i.track);
+  // botão "👥 Câmeras" na transmissão em destaque (aparece no cinema e na tela cheia)
+  tileEls.forEach((t, k) => {
+    const b = t.querySelector('[data-act="cams"]');
+    b.classList.toggle('hidden', !(host && k === focusKey && cams.length));
+    b.classList.toggle('off', !camFloat.on);
+    b.textContent = camFloat.on ? '👥 Esconder câmeras' : `👥 Câmeras (${cams.length})`;
+  });
+  // só existem quando aparecem (cinema ou tela cheia da transmissão), para não tocar vídeo escondido
+  const visible = host && (document.body.classList.contains('cinema') || document.fullscreenElement === host);
+  if (!visible || !cams.length || !camFloat.on) {
+    if (camBox) camBox.remove();
+    camEls.forEach(el => { el.querySelector('video').srcObject = null; }); camEls.clear();
+    if (camBox) camBox.querySelector('.cf-list').innerHTML = '';
+    return;
+  }
+  const box = camBoxEl();
+  if (box.parentNode !== host) host.appendChild(box);
+  box.className = `camfloat c-${camFloat.corner} z-${camFloat.size}`;
+  const list = box.querySelector('.cf-list');
+  const keys = new Set(cams.map(c => c.key));
+  for (const [k, el] of camEls) if (!keys.has(k)) { el.querySelector('video').srcObject = null; el.remove(); camEls.delete(k); }
+  for (const c of cams) {
+    let el = camEls.get(c.key);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'cf-cam';
+      el.innerHTML = '<video autoplay playsinline muted></video><span class="cf-name"></span>';
+      camEls.set(c.key, el);
+    }
+    const v = el.querySelector('video');
+    setVideo(v, c.track);
+    v.classList.toggle('mirror', !!c.mirror);
+    el.querySelector('.cf-name').textContent = c.name.replace(' (você)', '') + (c.deaf ? ' 🎧' : c.mic === false ? ' 🔇' : '');
+    el.dataset.speak = c.speak;
+    el.title = c.name;
+  }
+  cams.forEach((c, i) => { const el = camEls.get(c.key); if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
+}
+document.addEventListener('fullscreenchange', () => { if (view.type === 'voice') renderStage(); });
 
 // ======================= controles e painel de voz =======================
 function renderControls(){

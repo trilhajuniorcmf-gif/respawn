@@ -350,7 +350,7 @@ function setCinema(on, key){
   document.body.classList.toggle('cinema', !!on);
   if (on && key) { focusKey = key; autoFocus = false; }
   document.querySelectorAll('[data-act="cinema"]').forEach(b => b.textContent = on ? '✕ Sair do cinema' : '🎬 Cinema');
-  if (on) renderStage();
+  renderStage();
 }
 document.addEventListener('keydown', e => { if (e.code === 'Escape' && document.body.classList.contains('cinema') && !document.fullscreenElement) setCinema(false); });
 
